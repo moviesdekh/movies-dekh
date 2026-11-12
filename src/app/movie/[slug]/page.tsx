@@ -5,21 +5,6 @@ import { supabase } from "@/lib/supabase";
 
 export const instant = false;
 
-type Movie = {
-  id: number;
-  title: string;
-  slug: string;
-  year: string | null;
-  category: string | null;
-  poster: string | null;
-  rating: string | null;
-  genre: string | null;
-  director: string | null;
-  language: string | null;
-  quality: string | null;
-  story: string | null;
-};
-
 export default async function MovieDetails({
   params,
 }: {
@@ -37,28 +22,25 @@ export default async function MovieDetails({
     throw new Error("Movie load nahi hui: " + error.message);
   }
 
-  if (!movie) {
-    notFound();
-  }
+  if (!movie) notFound();
 
   const { data: allMovies } = await supabase
     .from("movies")
-    .select("id, title, slug, poster")
-    .order("id", { ascending: false });
+    .select("id, title, slug, poster, year, rating")
+    .neq("slug", slug)
+    .order("id", { ascending: false })
+    .limit(8);
 
   return (
-    <main className="min-h-screen bg-black text-white">
+    <main className="min-h-screen bg-[#080808] text-white">
 
       {/* HEADER */}
-      <header className="border-b border-white/10 bg-[#101010] px-4 py-5">
-        <div className="mx-auto max-w-6xl">
+      <header className="sticky top-0 z-50 border-b border-white/10 bg-black/95 px-4 py-4 backdrop-blur">
+        <div className="mx-auto flex max-w-6xl items-center justify-between">
           <Link href="/">
             <h1
-              className="movie-logo text-3xl sm:text-4xl"
-              style={{
-                fontFamily: "Nosifer, cursive",
-                textShadow: "2px 3px 2px #450000, 0 0 10px #a00000",
-              }}
+              className="movie-logo text-2xl sm:text-4xl"
+              style={{ fontFamily: "Nosifer, cursive" }}
             >
               <span className="text-red-600">MOV</span>
               <span className="text-white">IES</span>
@@ -66,10 +48,17 @@ export default async function MovieDetails({
               <span className="text-white">KH</span>
             </h1>
           </Link>
+
+          <Link
+            href="/"
+            className="rounded-lg bg-red-600 px-4 py-2 text-sm font-bold hover:bg-red-700"
+          >
+            Home
+          </Link>
         </div>
       </header>
 
-      {/* TOP MOVIE POSTERS */}
+      {/* MOVIE POSTER STRIP */}
       <div className="border-b border-white/10 bg-[#111] p-3">
         <div className="mx-auto flex max-w-6xl gap-3 overflow-x-auto">
           {(allMovies || []).map((item) => (
@@ -77,205 +66,190 @@ export default async function MovieDetails({
               href={`/movie/${item.slug}`}
               key={item.id}
               title={item.title}
-              className="relative h-24 w-16 shrink-0 overflow-hidden rounded bg-[#222]"
+              className="h-24 w-16 shrink-0 overflow-hidden rounded-lg border border-white/10"
             >
               {item.poster ? (
                 <img
                   src={item.poster}
                   alt={item.title}
-                  className="h-full w-full object-cover"
+                  className="h-full w-full object-cover transition hover:scale-110"
                 />
               ) : (
-                <span className="flex h-full items-center justify-center text-xs text-gray-500">
-                  No Poster
-                </span>
+                <div className="flex h-full items-center justify-center bg-[#222] text-xs text-gray-500">
+                  No Image
+                </div>
               )}
             </Link>
           ))}
         </div>
       </div>
 
-      <div className="mx-auto max-w-4xl px-3 py-6">
+      <div className="mx-auto max-w-6xl px-4 py-8">
 
         {/* BREADCRUMB */}
-        <p className="mb-5 text-sm text-gray-400">
-          <Link href="/" className="hover:text-red-500">
-            Home
-          </Link>
-          {" / Movies / "}
-          {movie.title}
+        <p className="mb-7 text-sm text-gray-500">
+          <Link href="/" className="hover:text-red-500">Home</Link>
+          {" / "}
+          <span className="text-gray-300">{movie.title}</span>
         </p>
 
-        {/* MOVIE POSTER */}
-        <h2 className="mb-5 text-center text-xl font-bold">
-          {movie.title}
-        </h2>
+        {/* MAIN MOVIE SECTION */}
+        <section className="grid gap-8 md:grid-cols-[280px_1fr]">
 
-        <div className="mx-auto w-full max-w-[300px]">
-          <div className="relative aspect-[2/3] overflow-hidden rounded-lg bg-[#181818]">
-            {movie.poster ? (
-              <img
-                src={movie.poster}
-                alt={movie.title}
-                className="h-full w-full object-cover"
-              />
-            ) : (
-              <div className="flex h-full items-center justify-center text-gray-500">
-                No Poster Available
-              </div>
-            )}
+          {/* POSTER */}
+          <div>
+            <div className="overflow-hidden rounded-xl border border-white/10 bg-[#151515] shadow-2xl shadow-red-950/20">
+              {movie.poster ? (
+                <img
+                  src={movie.poster}
+                  alt={movie.title}
+                  className="aspect-[2/3] w-full object-cover"
+                />
+              ) : (
+                <div className="flex aspect-[2/3] items-center justify-center text-gray-500">
+                  No Poster Available
+                </div>
+              )}
+            </div>
           </div>
-        </div>
 
-        {/* MOVIE DETAILS */}
-        <section
-          className="mx-auto my-6 w-full max-w-3xl"
-          style={{ textAlign: "center" }}
-        >
-          <h2 className="mb-4 text-xl font-bold text-white">
-            {movie.title}
-          </h2>
+          {/* MOVIE INFORMATION */}
+          <div className="flex flex-col justify-center">
+            <span className="mb-3 w-fit rounded bg-red-600 px-3 py-1 text-xs font-bold uppercase tracking-wider">
+              {movie.category || "Movie"}
+            </span>
 
-          <div className="space-y-3 text-[15px] leading-7 text-gray-200">
-            <p>
-              <strong>Year: </strong>
-              {movie.year || "Not added"}
-            </p>
+            <h2 className="mb-4 text-3xl font-extrabold leading-tight sm:text-5xl">
+              {movie.title}
+            </h2>
 
-            <p>
-              <strong>IMDb Rating: </strong>
-              <span className="text-yellow-400">
-                {movie.rating || "Not added"}
+            <div className="mb-6 flex flex-wrap gap-3 text-sm">
+              <span className="rounded-lg bg-[#1c1c1c] px-4 py-2 text-yellow-400">
+                ★ {movie.rating || "N/A"} IMDb
               </span>
-            </p>
+              <span className="rounded-lg bg-[#1c1c1c] px-4 py-2 text-gray-300">
+                {movie.year || "Year N/A"}
+              </span>
+              <span className="rounded-lg bg-[#1c1c1c] px-4 py-2 text-gray-300">
+                {movie.quality || "Quality N/A"}
+              </span>
+            </div>
 
-            <p>
-              <strong>Genre: </strong>
-              {movie.genre || movie.category || "Not added"}
-            </p>
+            <div className="grid grid-cols-2 gap-4 rounded-xl border border-white/10 bg-[#111] p-5 text-sm sm:grid-cols-3">
+              <div>
+                <p className="mb-1 text-gray-500">Genre</p>
+                <p className="font-semibold">{movie.genre || movie.category || "Not added"}</p>
+              </div>
+              <div>
+                <p className="mb-1 text-gray-500">Language</p>
+                <p className="font-semibold">{movie.language || "Not added"}</p>
+              </div>
+              <div>
+                <p className="mb-1 text-gray-500">Director</p>
+                <p className="font-semibold">{movie.director || "Not added"}</p>
+              </div>
+            </div>
 
-            <p>
-              <strong>Director: </strong>
-              {movie.director || "Not added"}
-            </p>
+            <a
+              href="#story"
+              className="mt-7 w-fit rounded-lg bg-red-600 px-7 py-3 font-bold transition hover:bg-red-700"
+            >
+              Explore Movie ↓
+            </a>
+          </div>
+        </section>
 
-            <p>
-              <strong>Language: </strong>
-              {movie.language || "Not added"}
-            </p>
-
-            <p>
-              <strong>Quality: </strong>
-              {movie.quality || "Not added"}
+        {/* STORY */}
+        <section id="story" className="mt-14">
+          <h2 className="mb-5 border-l-4 border-red-600 pl-4 text-2xl font-extrabold">
+            Movie Story
+          </h2>
+          <div className="rounded-xl border border-white/10 bg-[#111] p-6">
+            <h3 className="mb-3 text-xl font-bold">{movie.title}</h3>
+            <p className="text-sm leading-8 text-gray-300">
+              {movie.story || "Movie story will be added soon."}
             </p>
           </div>
-
-          <h3 className="mb-3 mt-7 text-lg font-bold text-white">
-            Movie Story
-          </h3>
-
-          <p className="text-[15px] leading-7 text-gray-300">
-            {movie.story || "Movie story will be added soon."}
-          </p>
         </section>
 
         {/* SCREENSHOTS */}
-        <section className="mt-10">
-          <h2 className="mb-5 border-b border-white/20 pb-3 text-center text-xl font-bold text-red-500">
-            {movie.title} Screenshots
+        <section className="mt-14">
+          <h2 className="mb-5 border-l-4 border-red-600 pl-4 text-2xl font-extrabold">
+            Movie Screenshots
           </h2>
-
-          <p className="text-center text-sm text-gray-500">
-            Screenshots will be added soon.
-          </p>
-        </section>
-
-        {/* DOWNLOAD OPTIONS */}
-        <section className="mt-10" id="download-links">
-          <h2 className="mb-5 border-b border-white/20 pb-3 text-center text-xl font-bold text-red-500">
-            Download Options
-          </h2>
-
-          <div className="border border-white/10 bg-[#111] p-5 text-center">
-            <p className="font-bold text-blue-400">
-              {movie.title}
-            </p>
-
-            <p className="mt-2 text-xs text-gray-500">
-              Authorized viewing or download links can be added here.
+          <div className="rounded-xl border border-white/10 bg-[#111] p-10 text-center">
+            <p className="text-gray-500">
+              Screenshots will be added soon.
             </p>
           </div>
         </section>
 
         {/* TRAILER */}
-        <section className="mt-10">
-          <h2 className="mb-5 text-center text-xl font-bold text-red-500">
+        <section className="mt-14">
+          <h2 className="mb-5 border-l-4 border-red-600 pl-4 text-2xl font-extrabold">
             Movie Trailer
           </h2>
-
-          <div className="flex aspect-video items-center justify-center rounded-lg border border-white/10 bg-[#181818] text-gray-400">
-            Trailer will be added here
+          <div className="flex aspect-video items-center justify-center rounded-xl border border-white/10 bg-[#151515]">
+            <p className="text-gray-500">Trailer will be added soon.</p>
           </div>
         </section>
 
-        {/* COMMENTS */}
-        <section className="mt-10 border-t border-white/20 py-7">
-          <h2 className="mb-5 text-2xl font-bold">
-            Leave a Reply
+        {/* DOWNLOAD */}
+        <section id="download-links" className="mt-14">
+          <h2 className="mb-5 border-l-4 border-red-600 pl-4 text-2xl font-extrabold">
+            Download Options
+          </h2>
+          <div className="rounded-xl border border-white/10 bg-[#111] p-6 text-center">
+            <h3 className="mb-2 text-xl font-bold">{movie.title}</h3>
+            <p className="mb-5 text-sm text-gray-500">
+              Authorized viewing or download links can be added here.
+            </p>
+            <span className="inline-block rounded-lg bg-gray-700 px-7 py-3 font-bold text-gray-300">
+              Link Coming Soon
+            </span>
+          </div>
+        </section>
+
+        {/* SIMILAR MOVIES */}
+        <section className="mt-14">
+          <h2 className="mb-6 border-l-4 border-red-600 pl-4 text-2xl font-extrabold">
+            You May Also Like
           </h2>
 
-          <p className="mb-4 text-sm text-gray-400">
-            Your email address will not be published.
-          </p>
-
-          <textarea
-            placeholder="Write your comment..."
-            rows={5}
-            className="w-full rounded border border-gray-700 bg-[#101010] p-4 text-sm text-white outline-none focus:border-blue-500"
-          />
-
-          <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <input
-              type="text"
-              placeholder="Name"
-              className="rounded border border-gray-700 bg-[#101010] p-3 text-sm text-white"
-            />
-
-            <input
-              type="email"
-              placeholder="Email"
-              className="rounded border border-gray-700 bg-[#101010] p-3 text-sm text-white"
-            />
+          <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+            {(allMovies || []).map((item) => (
+              <Link
+                key={item.id}
+                href={`/movie/${item.slug}`}
+                className="group overflow-hidden rounded-xl border border-white/10 bg-[#111] transition hover:-translate-y-1 hover:border-red-600"
+              >
+                {item.poster ? (
+                  <img
+                    src={item.poster}
+                    alt={item.title}
+                    className="aspect-[2/3] w-full object-cover transition group-hover:scale-105"
+                  />
+                ) : (
+                  <div className="flex aspect-[2/3] items-center justify-center bg-[#222] text-xs text-gray-500">
+                    No Poster
+                  </div>
+                )}
+                <div className="p-3">
+                  <h3 className="truncate text-sm font-bold">{item.title}</h3>
+                  <p className="mt-1 text-xs text-gray-500">
+                    {item.year || "Year N/A"} · ★ {item.rating || "N/A"}
+                  </p>
+                </div>
+              </Link>
+            ))}
           </div>
-
-          <button
-            type="button"
-            disabled
-            className="mt-5 cursor-not-allowed rounded bg-blue-700 px-7 py-3 font-bold text-white opacity-70"
-          >
-            Post Comment
-          </button>
-
-          <div className="mt-8 border-t border-white/10 pt-5">
-            <h3 className="mb-3 text-lg font-bold">
-              Comments
-            </h3>
-
-            <p className="text-sm text-gray-500">
-              No comments yet. Be the first to comment!
-            </p>
-          </div>
-
-          <p className="mt-3 text-xs text-gray-500">
-            Comments will work after connecting a database.
-          </p>
         </section>
 
       </div>
 
       {/* FOOTER */}
-      <footer className="border-t border-white/10 bg-[#101010] p-5 text-center text-xs text-gray-500">
-        © 2026 MOVIES DEKH
+      <footer className="mt-16 border-t border-white/10 bg-[#101010] px-4 py-7 text-center text-xs text-gray-500">
+        © 2026 MOVIES DEKH. All Rights Reserved.
       </footer>
 
     </main>
