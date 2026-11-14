@@ -1,14 +1,70 @@
 
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 
 export default function ResetPassword() {
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
-  const [message, setMessage] = useState("");
+  const [message, setMessage] = useState("Checking reset link...");
   const [loading, setLoading] = useState(false);
+  const [sessionReady, setSessionReady] = useState(false);
+
+  useEffect(() => {
+    async function checkRecoverySession() {
+      const url = new URL(window.location.href);
+      const code = url.searchParams.get("code");
+
+      const hashParams = new URLSearchParams(
+        window.location.hash.substring(1)
+      );
+
+      const accessToken = hashParams.get("access_token");
+      const refreshToken = hashParams.get("refresh_token");
+      const errorDescription = hashParams.get("error_description");
+
+      if (errorDescription) {
+        setMessage(decodeURIComponent(errorDescription.replace(/\+/g, " ")));
+        return;
+      }
+
+      if (code) {
+        const { error } = await supabase.auth.exchangeCodeForSession(code);
+
+        if (error) {
+          const { data } = await supabase.auth.getSession();
+
+          if (!data.session) {
+            setMessage("Reset link invalid ya expire ho gaya. Naya link mangwayein.");
+            return;
+          }
+        }
+      } else if (accessToken && refreshToken) {
+        const { error } = await supabase.auth.setSession({
+          access_token: accessToken,
+          refresh_token: refreshToken,
+        });
+
+        if (error) {
+          setMessage("Reset link invalid ya expire ho gaya. Naya link mangwayein.");
+          return;
+        }
+      }
+
+      const { data, error } = await supabase.auth.getSession();
+
+      if (error || !data.session) {
+        setMessage("Reset session nahi mila. Naya reset link mangwayein.");
+        return;
+      }
+
+      setSessionReady(true);
+      setMessage("Ab apna naya password set karo.");
+    }
+
+    checkRecoverySession();
+  }, []);
 
   async function handleReset(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -26,8 +82,16 @@ export default function ResetPassword() {
 
     setLoading(true);
 
+    const { data } = await supabase.auth.getSession();
+
+    if (!data.session) {
+      setLoading(false);
+      setMessage("Auth session missing! Reset link dobara mangwayein.");
+      return;
+    }
+
     const { error } = await supabase.auth.updateUser({
-      password: password,
+      password,
     });
 
     setLoading(false);
@@ -58,33 +122,37 @@ export default function ResetPassword() {
           Create New Password
         </p>
 
-        <input
-          type="password"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          placeholder="New Password"
-          required
-          minLength={8}
-          className="w-full mb-5 p-3 rounded-lg bg-black border border-zinc-700 text-white"
-        />
+        {sessionReady && (
+          <>
+            <input
+              type="password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="New Password"
+              required
+              minLength={8}
+              className="w-full mb-5 p-3 rounded-lg bg-black border border-zinc-700 text-white"
+            />
 
-        <input
-          type="password"
-          value={confirmPassword}
-          onChange={(e) => setConfirmPassword(e.target.value)}
-          placeholder="Confirm New Password"
-          required
-          minLength={8}
-          className="w-full mb-5 p-3 rounded-lg bg-black border border-zinc-700 text-white"
-        />
+            <input
+              type="password"
+              value={confirmPassword}
+              onChange={(e) => setConfirmPassword(e.target.value)}
+              placeholder="Confirm New Password"
+              required
+              minLength={8}
+              className="w-full mb-5 p-3 rounded-lg bg-black border border-zinc-700 text-white"
+            />
 
-        <button
-          type="submit"
-          disabled={loading}
-          className="w-full bg-red-600 hover:bg-red-700 text-white font-bold p-3 rounded-lg disabled:opacity-50"
-        >
-          {loading ? "Please wait..." : "UPDATE PASSWORD"}
-        </button>
+            <button
+              type="submit"
+              disabled={loading}
+              className="w-full bg-red-600 hover:bg-red-700 text-white font-bold p-3 rounded-lg disabled:opacity-50"
+            >
+              {loading ? "Please wait..." : "UPDATE PASSWORD"}
+            </button>
+          </>
+        )}
 
         {message && (
           <p className="text-sm mt-4 text-center text-white">

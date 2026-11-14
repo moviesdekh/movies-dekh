@@ -13,6 +13,7 @@ type Movie = {
   category: string | null;
   poster: string | null;
   rating: string | null;
+  platforms: string[] | null;
 };
 
 const platforms = ["Netflix", "Prime Video", "JioHotstar", "ZEE5", "SonyLIV"];
@@ -29,11 +30,14 @@ export default function Home() {
     async function loadMovies() {
       const { data, error } = await supabase
         .from("movies")
-        .select("id, title, slug, year, category, poster, rating")
+        .select("id, title, slug, year, category, poster, rating, platforms")
         .order("id", { ascending: false });
 
-      if (error) setError(error.message);
-      else setMovies(data || []);
+      if (error) {
+        setError(error.message);
+      } else {
+        setMovies((data || []) as Movie[]);
+      }
 
       setLoading(false);
     }
@@ -56,7 +60,11 @@ export default function Home() {
     const matchesCategory =
       category === "All" || movie.category === category;
 
-    return matchesSearch && matchesCategory;
+    const matchesPlatform =
+      platform === "All" ||
+      (movie.platforms || []).includes(platform);
+
+    return matchesSearch && matchesCategory && matchesPlatform;
   });
 
   return (
@@ -65,7 +73,6 @@ export default function Home() {
       {/* HEADER */}
       <header className="sticky top-0 z-50 bg-[#101010] border-b border-zinc-800">
         <div className="max-w-7xl mx-auto px-5 py-4 flex flex-wrap items-center justify-between gap-5">
-
           <Link href="/" className="movie-logo text-3xl">
             <span className="text-red-600">MOV</span>
             <span className="text-white">IES</span>{" "}
@@ -138,10 +145,6 @@ export default function Home() {
             </button>
           ))}
         </div>
-
-        <p className="text-xs text-zinc-500 mt-3">
-          OTT filtering will work after platform information is added to movies.
-        </p>
       </section>
 
       {/* MOVIE FILTERS */}
@@ -185,7 +188,7 @@ export default function Home() {
           <div className="bg-[#171717] rounded-xl p-10 text-center">
             <h3 className="font-bold text-xl">No Movies Found</h3>
             <p className="text-zinc-400 mt-2">
-              Try another search or category.
+              Try another search, category or platform.
             </p>
           </div>
         ) : (
@@ -241,7 +244,6 @@ export default function Home() {
         </h2>
 
         <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
-
           <div id="news" className="bg-[#171717] border border-zinc-800 rounded-xl p-7">
             <div className="text-3xl mb-4">📰</div>
             <h3 className="text-xl font-bold">Movie News</h3>
@@ -268,7 +270,6 @@ export default function Home() {
             </p>
             <p className="text-red-500 text-xs font-bold mt-5">COMING SOON</p>
           </div>
-
         </div>
       </section>
 
