@@ -5,6 +5,8 @@ import Link from "next/link";
 import { supabase } from "@/lib/supabase";
 import BoxOfficeArticle from "../../movie/[slug]/BoxOfficeArticle";
 
+export const instant = false;
+
 type Article = {
   id: number;
   movie_title: string;
@@ -157,7 +159,6 @@ export default async function BoxOfficeArticlePage({
   return (
     <main className="min-h-screen bg-[#080808] text-white">
       <div className="mx-auto max-w-7xl px-4 py-5 sm:px-6 lg:px-8">
-
         <header className="mb-8 flex items-center justify-between gap-4 border-b border-white/10 pb-4">
           <Link
             href="/"
@@ -176,7 +177,6 @@ export default async function BoxOfficeArticlePage({
 
         <section className="mx-auto max-w-5xl">
           <div className="mb-8 overflow-hidden rounded-2xl border border-white/10 bg-[#121212]">
-
             {article.thumbnail && (
               <div className="max-h-[480px] overflow-hidden bg-black">
                 <img
