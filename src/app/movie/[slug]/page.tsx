@@ -1,9 +1,21 @@
+export const instant = false;
 
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { supabase } from "@/lib/supabase";
+import BoxOfficeArticle from "./BoxOfficeArticle";
 
-export const instant = false;
+type PlatformLink = {
+  name: string;
+  label?: string;
+  url: string;
+};
+
+type CastMember = {
+  name: string;
+  character?: string;
+  profile_path?: string;
+};
 
 function getYouTubeEmbed(url: string) {
   try {
@@ -28,6 +40,179 @@ function getYouTubeEmbed(url: string) {
   }
 }
 
+function isValidHttpUrl(value: string) {
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" || url.protocol === "http:";
+  } catch {
+    return false;
+  }
+}
+
+function getOfficialSearchUrl(platform: string, title: string) {
+  const query = encodeURIComponent(title);
+
+  const urls: Record<string, string> = {
+    Netflix: `https://www.netflix.com/search?q=${query}`,
+    "Prime Video": `https://www.primevideo.com/search/ref=atv_nb_sr?phrase=${query}`,
+    JioHotstar: `https://www.hotstar.com/in/explore?search_query=${query}`,
+    ZEE5: `https://www.zee5.com/search?q=${query}`,
+    SonyLIV: `https://www.sonyliv.com/search/${query}`,
+  };
+
+  return urls[platform] || "";
+}
+
+function getPlatformStyle(name: string) {
+  const styles: Record<string, string> = {
+    Netflix: "bg-[#B20710] hover:bg-[#8f0610]",
+    "Prime Video": "bg-[#00A8E0] hover:bg-[#008cbd] text-black",
+    JioHotstar: "bg-[#102b68] hover:bg-[#193d8c]",
+    ZEE5: "bg-[#242424] hover:bg-[#383838] border border-purple-500/50",
+    SonyLIV:
+      "bg-gradient-to-r from-[#5d168c] to-[#b51e70] hover:opacity-90",
+  };
+
+  return styles[name] || "bg-[#252525] hover:bg-[#383838]";
+}
+
+function formatCollection(value: number | string | null | undefined) {
+  if (value === null || value === undefined || value === "") {
+    return "N/A";
+  }
+
+  const number = Number(value);
+
+  if (!Number.isFinite(number)) {
+    return "N/A";
+  }
+
+  return `₹${number.toLocaleString("en-IN", {
+    maximumFractionDigits: 2,
+  })} Cr`;
+}
+
+function SectionTitle({
+  eyebrow,
+  title,
+}: {
+  eyebrow?: string;
+  title: string;
+}) {
+  return (
+    <div className="mb-6">
+      {eyebrow && (
+        <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.3em] text-red-500">
+          {eyebrow}
+        </p>
+      )}
+
+      <h2 className="border-l-4 border-red-600 pl-4 text-xl font-black uppercase tracking-wide sm:text-2xl">
+        {title}
+      </h2>
+    </div>
+  );
+}
+
+function InfoItem({
+  label,
+  value,
+}: {
+  label: string;
+  value: string | number;
+}) {
+  return (
+    <div className="min-w-0">
+      <p className="mb-1 text-[10px] font-bold uppercase tracking-widest text-gray-500">
+        {label}
+      </p>
+
+      <p className="break-words text-sm font-semibold text-gray-200">
+        {value || "Not added"}
+      </p>
+    </div>
+  );
+}
+
+import type { Metadata } from "next";
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ slug: string }>;
+}): Promise<Metadata> {
+  const { slug } = await params;
+
+  const { data: movie } = await supabase
+    .from("movies")
+    .select("title, slug, year, category, content_type, genre, language, story, poster, rating")
+    .eq("slug", slug)
+    .maybeSingle();
+
+  if (!movie) {
+    return {
+      title: "Movie Not Found",
+      robots: {
+        index: false,
+        follow: false,
+      },
+    };
+  }
+
+  const movieTitle = movie.title || "Movie";
+  const year = movie.year ? ` (${movie.year})` : "";
+  const type = movie.content_type || movie.category || "Movie";
+
+  const descriptionText = [
+    `${movieTitle}${year} -`,
+    `Explore ${type.toLowerCase()} details, story, cast, rating,`,
+    "reviews, box office collection and official OTT streaming platforms on MOVIES DEKH.",
+  ].join(" ");
+
+  const description = movie.story
+    ? String(movie.story).replace(/<[^>]*>/g, "").replace(/\s+/g, " ").trim().slice(0, 150)
+    : descriptionText;
+
+  const canonicalUrl = `https://moviesdekh.com/movie/${movie.slug}`;
+
+  return {
+    title: `${movieTitle}${year} - Cast, Story, Rating & Where to Watch`,
+    description,
+    alternates: {
+      canonical: canonicalUrl,
+    },
+    openGraph: {
+      type: "website",
+      url: canonicalUrl,
+      title: `${movieTitle}${year} - MOVIES DEKH`,
+      description,
+      siteName: "MOVIES DEKH",
+      images: movie.poster
+        ? [
+            {
+              url: movie.poster,
+              alt: `${movieTitle} poster`,
+            },
+          ]
+        : [],
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: `${movieTitle}${year} - MOVIES DEKH`,
+      description,
+      images: movie.poster ? [movie.poster] : [],
+    },
+    robots: {
+      index: true,
+      follow: true,
+      googleBot: {
+        index: true,
+        follow: true,
+      },
+    },
+  };
+}
+
 export default async function MovieDetails({
   params,
 }: {
@@ -41,8 +226,27 @@ export default async function MovieDetails({
     .eq("slug", slug)
     .maybeSingle();
 
-  if (error) throw new Error("Movie load nahi hui: " + error.message);
+  if (error) {
+    throw new Error("Movie load nahi hui: " + error.message);
+  }
+
   if (!movie) notFound();
+
+  // BOX OFFICE ARTICLE: Only published article will appear publicly.
+  const { data: boxOfficeArticle, error: articleError } = await supabase
+    .from("box_office_articles")
+    .select(
+      "headline_hi, headline_en, headline, article_content_hi, article_content_en, article_content, content, release_year"
+    )
+    .eq("movie_id", movie.id)
+    .eq("status", "PUBLISHED")
+    .order("updated_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+
+  if (articleError) {
+    console.error("Box Office Article Error:", articleError.message);
+  }
 
   const { data: allMovies } = await supabase
     .from("movies")
@@ -51,167 +255,607 @@ export default async function MovieDetails({
     .order("id", { ascending: false })
     .limit(8);
 
+  // SCREENSHOTS
   const screenshots: string[] = Array.isArray(movie.screenshots)
-    ? movie.screenshots
+    ? movie.screenshots.filter(
+        (url: unknown): url is string =>
+          typeof url === "string" && isValidHttpUrl(url)
+      )
     : [];
 
-  const trailerEmbed = movie.trailer_url
-    ? getYouTubeEmbed(movie.trailer_url)
-    : null;
+  // CAST
+  const castMembers: CastMember[] = Array.isArray(movie.cast_members)
+    ? movie.cast_members.filter(
+        (person: any) =>
+          person &&
+          typeof person.name === "string" &&
+          person.name.trim().length > 0
+      )
+    : [];
 
-  const viewingUrl =
-    typeof movie.viewing_url === "string" &&
-    /^https?:\/\//i.test(movie.viewing_url)
-      ? movie.viewing_url
+  // TRAILER
+  const trailerEmbed =
+    typeof movie.trailer_url === "string"
+      ? getYouTubeEmbed(movie.trailer_url)
       : null;
 
+  // OTT LINKS
+  const savedLinks: PlatformLink[] = Array.isArray(movie.platform_links)
+    ? movie.platform_links
+    : [];
+
+  const availablePlatforms: string[] = Array.isArray(movie.platforms)
+    ? movie.platforms
+    : [];
+
+  const watchLinks = availablePlatforms
+    .map((platform: string) => {
+      const savedLink = savedLinks.find(
+        (item) =>
+          item.name?.toLowerCase() === platform.toLowerCase() &&
+          typeof item.url === "string" &&
+          isValidHttpUrl(item.url)
+      );
+
+      const url =
+        savedLink?.url || getOfficialSearchUrl(platform, movie.title);
+
+      return {
+        name: platform,
+        label:
+          savedLink?.label || `FIND ON ${platform.toUpperCase()}`,
+        url,
+      };
+    })
+    .filter((item) => item.url && isValidHttpUrl(item.url));
+
+  // POSTER AND BACKDROP
+  const posterIsValid =
+    typeof movie.poster === "string" && isValidHttpUrl(movie.poster);
+
+  const backdropIsValid =
+    typeof movie.backdrop === "string" &&
+    isValidHttpUrl(movie.backdrop);
+
+  const heroImage = backdropIsValid
+    ? movie.backdrop
+    : posterIsValid
+      ? movie.poster
+      : "";
+
+  const heroBackground = heroImage
+    ? {
+        backgroundImage: `linear-gradient(to right, #080808 5%, rgba(8,8,8,.94) 35%, rgba(8,8,8,.65) 70%, #080808 100%), linear-gradient(to top, #080808 0%, transparent 65%), url("${heroImage}")`,
+      }
+    : {};
+
+  const movieType = movie.content_type || movie.category || "Movie";
+
   return (
-    <main className="min-h-screen bg-[#080808] text-white">
-      <header className="sticky top-0 z-50 border-b border-white/10 bg-black/95 px-4 py-4">
-        <div className="mx-auto flex max-w-6xl items-center justify-between">
-          <Link href="/">
-            <h1 className="movie-logo text-2xl sm:text-4xl" style={{ fontFamily: "Nosifer, cursive" }}>
+    <main className="min-h-screen overflow-hidden bg-[#080808] text-white">
+      {/* HEADER */}
+      <header className="sticky top-0 z-50 border-b border-white/10 bg-black/90 backdrop-blur-xl">
+        <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-4 sm:px-6">
+          <Link href="/" className="shrink-0">
+            <h1
+              className="movie-logo text-2xl sm:text-3xl"
+              style={{ fontFamily: "Nosifer, cursive" }}
+            >
               <span className="text-red-600">MOV</span>
               <span className="text-white">IES</span>
               <span className="ml-2 text-red-600">DE</span>
               <span className="text-white">KH</span>
             </h1>
           </Link>
-          <Link href="/" className="rounded-lg bg-red-600 px-4 py-2 text-sm font-bold">
-            Home
+
+          <Link
+            href="/"
+            className="rounded-full border border-white/15 px-5 py-2 text-xs font-bold uppercase tracking-wider transition hover:border-red-500 hover:bg-red-600"
+          >
+            ← Home
           </Link>
         </div>
       </header>
 
-      <div className="border-b border-white/10 bg-[#111] p-3">
-        <div className="mx-auto flex max-w-6xl gap-3 overflow-x-auto">
-          {(allMovies || []).map((item) => (
-            <Link href={`/movie/${item.slug}`} key={item.id} title={item.title}
-              className="h-24 w-16 shrink-0 overflow-hidden rounded-lg border border-white/10">
-              {item.poster ? (
-                <img src={item.poster} alt={item.title} className="h-full w-full object-cover" />
+      {/* CINEMATIC HERO */}
+      <section
+        className="relative border-b border-white/10 bg-cover bg-center"
+        style={heroBackground}
+      >
+        <div className="mx-auto grid max-w-7xl gap-8 px-4 py-12 sm:px-6 sm:py-16 md:grid-cols-[280px_1fr] md:items-center md:gap-12 md:py-20">
+          {/* POSTER */}
+          <div className="mx-auto w-full max-w-[230px] md:max-w-[280px]">
+            <div className="group relative overflow-hidden rounded-2xl border border-white/15 bg-[#151515] shadow-[0_20px_70px_rgba(0,0,0,.7)]">
+              {posterIsValid ? (
+                <img
+                  src={movie.poster}
+                  alt={movie.title}
+                  className="aspect-[2/3] w-full object-cover transition duration-700 group-hover:scale-105"
+                />
               ) : (
-                <div className="flex h-full items-center justify-center bg-[#222] text-xs text-gray-500">No Image</div>
+                <div className="flex aspect-[2/3] items-center justify-center p-5 text-center text-sm text-gray-500">
+                  Poster Not Available
+                </div>
               )}
-            </Link>
-          ))}
-        </div>
-      </div>
 
-      <div className="mx-auto max-w-6xl px-4 py-8">
-        <p className="mb-7 text-sm text-gray-500">
-          <Link href="/" className="hover:text-red-500">Home</Link>
-          {" / "}
+              <div className="absolute inset-0 border border-white/10" />
+            </div>
+          </div>
+
+          {/* DETAILS */}
+          <div className="flex flex-col justify-center">
+            <div className="mb-5 flex flex-wrap items-center gap-2">
+              <span className="rounded bg-red-600 px-3 py-1 text-[10px] font-black uppercase tracking-widest">
+                {movieType}
+              </span>
+
+              {movie.language && (
+                <span className="rounded border border-white/20 bg-black/30 px-3 py-1 text-[10px] font-bold uppercase tracking-widest text-gray-300">
+                  {movie.language}
+                </span>
+              )}
+
+              {movie.certification && (
+                <span className="rounded border border-yellow-500/40 bg-yellow-500/10 px-3 py-1 text-[10px] font-bold uppercase tracking-widest text-yellow-400">
+                  {movie.certification}
+                </span>
+              )}
+            </div>
+
+            <h2 className="max-w-4xl text-4xl font-black leading-tight tracking-tight sm:text-5xl lg:text-6xl">
+              {movie.title}
+            </h2>
+
+            {movie.tagline && (
+              <p className="mt-3 text-base italic text-gray-400">
+                {movie.tagline}
+              </p>
+            )}
+
+            <div className="mt-6 flex flex-wrap gap-3">
+              <div className="flex items-center gap-2 rounded-lg border border-yellow-500/20 bg-yellow-500/10 px-4 py-3">
+                <span className="text-xl text-yellow-400">★</span>
+                <div>
+                  <p className="text-lg font-black text-yellow-400">
+                    {movie.rating || "N/A"}
+                  </p>
+                  <p className="text-[9px] font-bold uppercase tracking-widest text-gray-400">
+                    Rating
+                  </p>
+                </div>
+              </div>
+
+              <div className="rounded-lg border border-white/10 bg-white/5 px-4 py-3">
+                <p className="text-lg font-black">{movie.year || "N/A"}</p>
+                <p className="text-[9px] font-bold uppercase tracking-widest text-gray-400">
+                  Release Year
+                </p>
+              </div>
+
+              <div className="rounded-lg border border-white/10 bg-white/5 px-4 py-3">
+                <p className="text-lg font-black">
+                  {movie.runtime || "N/A"}
+                </p>
+                <p className="text-[9px] font-bold uppercase tracking-widest text-gray-400">
+                  Runtime
+                </p>
+              </div>
+            </div>
+
+            <div className="mt-7 grid grid-cols-2 gap-x-6 gap-y-5 rounded-xl border border-white/10 bg-black/40 p-5 sm:grid-cols-3">
+              <InfoItem
+                label="Genre"
+                value={movie.genre || movie.category || "Not added"}
+              />
+
+              <InfoItem
+                label="Language"
+                value={movie.language || "Not added"}
+              />
+
+              <InfoItem
+                label="Director / Creator"
+                value={movie.director || "Not added"}
+              />
+
+              <InfoItem
+                label="Release Date"
+                value={movie.release_date || "Not added"}
+              />
+
+              <InfoItem
+                label="Certification"
+                value={movie.certification || "Not added"}
+              />
+
+              <InfoItem
+                label="Content Type"
+                value={movieType}
+              />
+            </div>
+
+            <div className="mt-8 flex flex-wrap gap-3">
+              <a
+                href="#available-platforms"
+                className="rounded-lg bg-red-600 px-6 py-3 text-sm font-black uppercase tracking-wide transition hover:bg-red-700"
+              >
+                Find Where to Watch ↗
+              </a>
+
+              <a
+                href="#story"
+                className="rounded-lg border border-white/20 px-6 py-3 text-sm font-bold transition hover:border-white hover:bg-white/10"
+              >
+                Explore Details ↓
+              </a>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* BREADCRUMB */}
+      <div className="mx-auto max-w-7xl px-4 pt-7 sm:px-6">
+        <p className="text-xs text-gray-500">
+          <Link href="/" className="transition hover:text-red-500">
+            Home
+          </Link>
+          <span className="mx-2">/</span>
           <span className="text-gray-300">{movie.title}</span>
         </p>
+      </div>
 
-        <section className="grid gap-8 md:grid-cols-[280px_1fr]">
-          <div className="overflow-hidden rounded-xl border border-white/10 bg-[#151515]">
-            {movie.poster ? (
-              <img src={movie.poster} alt={movie.title} className="aspect-[2/3] w-full object-cover" />
-            ) : (
-              <div className="flex aspect-[2/3] items-center justify-center text-gray-500">No Poster Available</div>
+      {/* STORY */}
+      <section
+        id="story"
+        className="mx-auto mt-12 max-w-7xl px-4 sm:px-6"
+      >
+        <SectionTitle eyebrow="About the title" title="Movie Story" />
+
+        <div className="rounded-2xl border border-white/10 bg-gradient-to-br from-[#171717] to-[#0e0e0e] p-6 sm:p-8">
+          <h3 className="mb-4 text-xl font-extrabold">{movie.title}</h3>
+
+          <p className="whitespace-pre-line text-sm leading-8 text-gray-300 sm:text-base">
+            {movie.story || "Movie story will be added soon."}
+          </p>
+        </div>
+      </section>
+
+      {/* BOX OFFICE COLLECTION */}
+      <section className="mx-auto mt-14 max-w-7xl px-4 sm:px-6">
+        <SectionTitle
+          eyebrow="Box Office Performance"
+          title="Box Office Collection"
+        />
+
+        <div className="rounded-2xl border border-red-900/40 bg-gradient-to-br from-[#190b0b] to-[#0d0d0d] p-5 sm:p-8">
+          <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
+            {[
+              {
+                label: "India Net Collection",
+                value: movie.box_office_india_net,
+              },
+              {
+                label: "India Gross Collection",
+                value: movie.box_office_india_gross,
+              },
+              {
+                label: "Worldwide Collection",
+                value: movie.box_office_worldwide,
+              },
+              {
+                label: "Movie Budget",
+                value: movie.box_office_budget,
+              },
+            ].map((item) => (
+              <div
+                key={item.label}
+                className="rounded-xl border border-white/10 bg-black/40 p-4"
+              >
+                <p className="text-xs leading-5 text-gray-400">
+                  {item.label}
+                </p>
+
+                <p className="mt-3 break-words text-lg font-black text-green-400 sm:text-xl">
+                  {formatCollection(item.value)}
+                </p>
+              </div>
+            ))}
+
+            <div className="col-span-2 rounded-xl border border-red-600/30 bg-red-950/20 p-4 lg:col-span-1">
+              <p className="text-xs text-gray-400">
+                Box Office Verdict
+              </p>
+
+              <p className="mt-3 break-words text-lg font-black text-red-400">
+                {movie.box_office_status || "Not Available"}
+              </p>
+            </div>
+          </div>
+
+          {!movie.box_office_india_net &&
+            !movie.box_office_india_gross &&
+            !movie.box_office_worldwide &&
+            !movie.box_office_budget &&
+            !movie.box_office_status && (
+              <p className="mt-5 text-center text-xs text-gray-500">
+                Box Office data will be updated soon.
+              </p>
             )}
-          </div>
+        </div>
+      </section>
 
-          <div className="flex flex-col justify-center">
-            <span className="mb-3 w-fit rounded bg-red-600 px-3 py-1 text-xs font-bold uppercase">
-              {movie.category || "Movie"}
-            </span>
-            <h2 className="mb-4 text-3xl font-extrabold sm:text-5xl">{movie.title}</h2>
+      {/* BOX OFFICE ARTICLE */}
+      {boxOfficeArticle && (
+        <BoxOfficeArticle
+          article={boxOfficeArticle}
+          movieTitle={movie.title}
+        />
+      )}
 
-            <div className="mb-6 flex flex-wrap gap-3 text-sm">
-              <span className="rounded-lg bg-[#1c1c1c] px-4 py-2 text-yellow-400">★ {movie.rating || "N/A"} IMDb</span>
-              <span className="rounded-lg bg-[#1c1c1c] px-4 py-2">{movie.year || "Year N/A"}</span>
-              <span className="rounded-lg bg-[#1c1c1c] px-4 py-2">{movie.quality || "Quality N/A"}</span>
-            </div>
+      {/* CAST AND CREW */}
+      <section className="mx-auto mt-14 max-w-7xl px-4 sm:px-6">
+        <SectionTitle
+          eyebrow="Meet the cast"
+          title="Cast & Actors"
+        />
 
-            <div className="grid grid-cols-2 gap-4 rounded-xl border border-white/10 bg-[#111] p-5 text-sm sm:grid-cols-3">
-              <div><p className="mb-1 text-gray-500">Genre</p><p>{movie.genre || movie.category || "Not added"}</p></div>
-              <div><p className="mb-1 text-gray-500">Language</p><p>{movie.language || "Not added"}</p></div>
-              <div><p className="mb-1 text-gray-500">Director</p><p>{movie.director || "Not added"}</p></div>
-            </div>
+        {castMembers.length > 0 ? (
+          <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
+            {castMembers.map((person, index) => {
+              const validPhoto =
+                typeof person.profile_path === "string" &&
+                isValidHttpUrl(person.profile_path);
 
-            <a href="#story" className="mt-7 w-fit rounded-lg bg-red-600 px-7 py-3 font-bold">Explore Movie ↓</a>
-          </div>
-        </section>
+              return (
+                <div
+                  key={`${person.name}-${index}`}
+                  className="group overflow-hidden rounded-xl border border-white/10 bg-[#121212] transition hover:-translate-y-1 hover:border-red-600/60"
+                >
+                  {validPhoto ? (
+                    <img
+                      src={person.profile_path}
+                      alt={person.name}
+                      className="aspect-[3/4] w-full object-cover transition duration-500 group-hover:scale-105"
+                    />
+                  ) : (
+                    <div className="flex aspect-[3/4] items-center justify-center bg-[#202020] text-xs text-gray-500">
+                      PHOTO NOT AVAILABLE
+                    </div>
+                  )}
 
-        <section id="story" className="mt-14">
-          <h2 className="mb-5 border-l-4 border-red-600 pl-4 text-2xl font-extrabold">Movie Story</h2>
-          <div className="rounded-xl border border-white/10 bg-[#111] p-6">
-            <h3 className="mb-3 text-xl font-bold">{movie.title}</h3>
-            <p className="text-sm leading-8 text-gray-300">{movie.story || "Movie story will be added soon."}</p>
-          </div>
-        </section>
+                  <div className="p-3">
+                    <h3 className="truncate text-sm font-bold text-white">
+                      {person.name}
+                    </h3>
 
-        <section className="mt-14">
-          <h2 className="mb-5 border-l-4 border-red-600 pl-4 text-2xl font-extrabold">Movie Screenshots</h2>
-          {screenshots.length > 0 ? (
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              {screenshots.map((url, index) => (
-                /^https?:\/\//i.test(url) ? (
-                  <div key={`${url}-${index}`} className="overflow-hidden rounded-xl border border-white/10 bg-[#111]">
-                    <img src={url} alt={`${movie.title} screenshot ${index + 1}`} className="w-full object-cover" />
+                    <p className="mt-1 truncate text-xs text-gray-500">
+                      {person.character || "Cast"}
+                    </p>
                   </div>
-                ) : null
+                </div>
+              );
+            })}
+          </div>
+        ) : (
+          <div className="rounded-xl border border-dashed border-white/15 bg-[#111] p-10 text-center">
+            <p className="text-sm text-gray-500">
+              Cast information will be added when available.
+            </p>
+          </div>
+        )}
+      </section>
+
+      {/* PRODUCTION DETAILS */}
+      {(movie.production_companies || movie.runtime || movie.certification) && (
+        <section className="mx-auto mt-14 max-w-7xl px-4 sm:px-6">
+          <SectionTitle
+            eyebrow="More information"
+            title="Production Details"
+          />
+
+          <div className="grid grid-cols-2 gap-5 rounded-2xl border border-white/10 bg-[#121212] p-6 sm:grid-cols-3">
+            <InfoItem
+              label="Runtime"
+              value={movie.runtime || "Not added"}
+            />
+
+            <InfoItem
+              label="Certification"
+              value={movie.certification || "Not added"}
+            />
+
+            <InfoItem
+              label="Production Companies"
+              value={movie.production_companies || "Not added"}
+            />
+          </div>
+        </section>
+      )}
+
+      {/* SCREENSHOTS */}
+      <section className="mx-auto mt-14 max-w-7xl px-4 sm:px-6">
+        <SectionTitle
+          eyebrow="Inside the title"
+          title="Movie Screenshots"
+        />
+
+        {screenshots.length > 0 ? (
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            {screenshots.map((url, index) => (
+              <div
+                key={`${url}-${index}`}
+                className="group overflow-hidden rounded-xl border border-white/10 bg-[#151515]"
+              >
+                <img
+                  src={url}
+                  alt={`${movie.title} screenshot ${index + 1}`}
+                  className="aspect-video w-full object-cover transition duration-500 group-hover:scale-[1.03]"
+                />
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="rounded-xl border border-dashed border-white/15 bg-[#111] p-12 text-center">
+            <p className="text-3xl">🎬</p>
+            <p className="mt-3 text-sm text-gray-500">
+              Screenshots will be added soon.
+            </p>
+          </div>
+        )}
+      </section>
+
+      {/* TRAILER */}
+      <section className="mx-auto mt-14 max-w-7xl px-4 sm:px-6">
+        <SectionTitle
+          eyebrow="Watch the preview"
+          title="Official Trailer"
+        />
+
+        {trailerEmbed ? (
+          <div className="overflow-hidden rounded-2xl border border-white/10 bg-[#151515] shadow-2xl">
+            <div className="aspect-video">
+              <iframe
+                src={trailerEmbed}
+                title={`${movie.title} Trailer`}
+                className="h-full w-full"
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                allowFullScreen
+                referrerPolicy="strict-origin-when-cross-origin"
+              />
+            </div>
+          </div>
+        ) : (
+          <div className="flex aspect-video flex-col items-center justify-center rounded-2xl border border-dashed border-white/15 bg-[#111]">
+            <span className="text-4xl">▶</span>
+            <p className="mt-3 text-sm text-gray-500">
+              Official trailer will be added soon.
+            </p>
+          </div>
+        )}
+      </section>
+
+      {/* OTT PLATFORMS */}
+      <section
+        id="available-platforms"
+        className="mx-auto mt-14 max-w-7xl px-4 sm:px-6"
+      >
+        <SectionTitle
+          eyebrow="Streaming availability"
+          title="Find Where to Watch"
+        />
+
+        <div className="rounded-2xl border border-white/10 bg-gradient-to-br from-[#191919] to-[#0d0d0d] p-6 sm:p-8">
+          <h3 className="text-xl font-black">{movie.title}</h3>
+
+          <p className="mt-2 max-w-2xl text-sm leading-6 text-gray-400">
+            Explore the platforms listed below to find this title. MOVIES DEKH
+            provides discovery information and links to external platforms.
+          </p>
+
+          {watchLinks.length > 0 ? (
+            <div className="mt-7 flex flex-wrap gap-3">
+              {watchLinks.map((item) => (
+                <a
+                  key={item.name}
+                  href={item.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={`rounded-lg px-5 py-3 text-xs font-black tracking-wide transition ${getPlatformStyle(item.name)}`}
+                >
+                  {item.label} ↗
+                </a>
               ))}
             </div>
           ) : (
-            <div className="rounded-xl border border-white/10 bg-[#111] p-10 text-center text-gray-500">Screenshots will be added soon.</div>
-          )}
-        </section>
+            <div className="mt-6 rounded-lg border border-white/10 bg-black/30 p-5 text-center">
+              <p className="text-sm font-bold text-gray-300">
+                OTT LINKS NOT AVAILABLE
+              </p>
 
-        <section className="mt-14">
-          <h2 className="mb-5 border-l-4 border-red-600 pl-4 text-2xl font-extrabold">Movie Trailer</h2>
-          {trailerEmbed ? (
-            <div className="aspect-video overflow-hidden rounded-xl border border-white/10 bg-[#151515]">
-              <iframe src={trailerEmbed} title={`${movie.title} Trailer`} className="h-full w-full"
-                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-                allowFullScreen referrerPolicy="strict-origin-when-cross-origin" />
+              <p className="mt-2 text-xs text-gray-500">
+                Platform information will be updated when available.
+              </p>
             </div>
-          ) : (
-            <div className="flex aspect-video items-center justify-center rounded-xl border border-white/10 bg-[#151515] text-gray-500">Trailer will be added soon.</div>
           )}
-        </section>
 
-        <section id="download-links" className="mt-14">
-          <h2 className="mb-5 border-l-4 border-red-600 pl-4 text-2xl font-extrabold">Watch / Download</h2>
-          <div className="rounded-xl border border-white/10 bg-[#111] p-6 text-center">
-            <h3 className="mb-2 text-xl font-bold">{movie.title}</h3>
-            <p className="mb-5 text-sm text-gray-500">Authorized viewing or download link</p>
-            {viewingUrl ? (
-              <a href={viewingUrl} target="_blank" rel="noopener noreferrer" className="inline-block rounded-lg bg-red-600 px-8 py-3 font-bold">
-                WATCH / DOWNLOAD
-              </a>
-            ) : (
-              <span className="inline-block rounded-lg bg-gray-700 px-7 py-3 font-bold text-gray-300">Link Coming Soon</span>
-            )}
-          </div>
-        </section>
+          <p className="mt-6 border-t border-white/10 pt-4 text-[11px] leading-5 text-gray-500">
+            Platform availability may change. External links open on their
+            respective official platforms.
+          </p>
+        </div>
+      </section>
 
-        <section className="mt-14">
-          <h2 className="mb-6 border-l-4 border-red-600 pl-4 text-2xl font-extrabold">You May Also Like</h2>
-          <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+      {/* YOU MAY ALSO LIKE */}
+      <section className="mx-auto mb-20 mt-16 max-w-7xl px-4 sm:px-6">
+        <SectionTitle
+          eyebrow="Keep exploring"
+          title="You May Also Like"
+        />
+
+        {(allMovies || []).length > 0 ? (
+          <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
             {(allMovies || []).map((item) => (
-              <Link key={item.id} href={`/movie/${item.slug}`}
-                className="group overflow-hidden rounded-xl border border-white/10 bg-[#111]">
-                {item.poster ? (
-                  <img src={item.poster} alt={item.title} className="aspect-[2/3] w-full object-cover" />
-                ) : (
-                  <div className="flex aspect-[2/3] items-center justify-center bg-[#222] text-xs text-gray-500">No Poster</div>
-                )}
+              <Link
+                key={item.id}
+                href={`/movie/${item.slug}`}
+                className="group overflow-hidden rounded-xl border border-white/10 bg-[#111] transition duration-300 hover:-translate-y-1 hover:border-red-600/60 hover:shadow-[0_10px_35px_rgba(229,9,20,.12)]"
+              >
+                <div className="relative overflow-hidden bg-[#202020]">
+                  {item.poster ? (
+                    <img
+                      src={item.poster}
+                      alt={item.title}
+                      className="aspect-[2/3] w-full object-cover transition duration-500 group-hover:scale-105"
+                    />
+                  ) : (
+                    <div className="flex aspect-[2/3] items-center justify-center text-xs text-gray-500">
+                      No Poster
+                    </div>
+                  )}
+
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent opacity-0 transition group-hover:opacity-100" />
+                </div>
+
                 <div className="p-3">
-                  <h3 className="truncate text-sm font-bold">{item.title}</h3>
-                  <p className="mt-1 text-xs text-gray-500">{item.year || "Year N/A"} · ★ {item.rating || "N/A"}</p>
+                  <h3 className="truncate text-sm font-bold transition group-hover:text-red-500">
+                    {item.title}
+                  </h3>
+
+                  <div className="mt-2 flex items-center justify-between gap-2 text-xs text-gray-500">
+                    <span>{item.year || "Year N/A"}</span>
+                    <span className="text-yellow-400">
+                      ★ {item.rating || "N/A"}
+                    </span>
+                  </div>
                 </div>
               </Link>
             ))}
           </div>
-        </section>
-      </div>
+        ) : (
+          <p className="rounded-xl border border-white/10 bg-[#111] p-8 text-center text-sm text-gray-500">
+            More titles will be added soon.
+          </p>
+        )}
+      </section>
 
-      <footer className="mt-16 border-t border-white/10 bg-[#101010] px-4 py-7 text-center text-xs text-gray-500">
-        © 2026 MOVIES DEKH. All Rights Reserved.
+      {/* FOOTER */}
+      <footer className="border-t border-white/10 bg-[#050505] px-4 py-9 text-center">
+        <Link href="/">
+          <span
+            className="movie-logo text-xl text-red-600"
+            style={{ fontFamily: "Nosifer, cursive" }}
+          >
+            MOVIES <span className="text-white">DEKH</span>
+          </span>
+        </Link>
+
+        <p className="mt-4 text-[10px] font-bold uppercase tracking-[0.25em] text-gray-500">
+          Discover • Explore • Find Where to Watch
+        </p>
+
+        <p className="mt-5 text-xs text-gray-600">
+          © 2026 MOVIES DEKH. All Rights Reserved.
+        </p>
       </footer>
     </main>
   );

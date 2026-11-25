@@ -24,6 +24,29 @@ type Movie = {
   platforms: string[] | null;
 };
 
+const genreOptions = [
+  "Reality Competitions",
+  "Free",
+  "Drama",
+  "JustWatch TV",
+  "Heist",
+  "Fantasy",
+  "Superhero",
+  "Social Experiments",
+  "Raunchy Female Comedy",
+  "Young Adult Dystopia",
+  "Crime",
+  "Best Picture Winners",
+  "Romance",
+  "Festival Darlings",
+  "Holiday RomComs",
+  "Apocalyptic Drama",
+  "Animation",
+  "Sci-Fi Comedy",
+  "Stop-Motion And Claymation",
+  "Science-Fiction",
+];
+
 const emptyForm = {
   title: "",
   slug: "",
@@ -42,6 +65,65 @@ const emptyForm = {
   platforms: "",
 };
 
+// CSV parser: quoted commas and multiple lines are supported.
+function parseCSV(text: string): string[][] {
+  const rows: string[][] = [];
+  let row: string[] = [];
+  let cell = "";
+  let insideQuotes = false;
+
+  for (let i = 0; i < text.length; i++) {
+    const char = text[i];
+    const next = text[i + 1];
+
+    if (char === '"' && insideQuotes && next === '"') {
+      cell += '"';
+      i++;
+    } else if (char === '"') {
+      insideQuotes = !insideQuotes;
+    } else if (char === "," && !insideQuotes) {
+      row.push(cell.trim());
+      cell = "";
+    } else if ((char === "\n" || char === "\r") && !insideQuotes) {
+      if (char === "\r" && next === "\n") i++;
+
+      row.push(cell.trim());
+
+      if (row.some((value) => value !== "")) {
+        rows.push(row);
+      }
+
+      row = [];
+      cell = "";
+    } else {
+      cell += char;
+    }
+  }
+
+  row.push(cell.trim());
+
+  if (row.some((value) => value !== "")) {
+    rows.push(row);
+  }
+
+  return rows;
+}
+
+function slugify(value: string) {
+  return value
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
+}
+
+function splitList(value: string) {
+  return value
+    .split("|")
+    .map((item) => item.trim())
+    .filter(Boolean);
+}
+
 export default function AdminDashboard() {
   const router = useRouter();
 
@@ -49,6 +131,7 @@ export default function AdminDashboard() {
   const [form, setForm] = useState(emptyForm);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [bulkUploading, setBulkUploading] = useState(false);
   const [message, setMessage] = useState("");
   const [editingId, setEditingId] = useState<number | null>(null);
 
@@ -97,16 +180,26 @@ export default function AdminDashboard() {
     setForm((previous) => ({
       ...previous,
       [name]: value,
-      ...(name === "title"
-        ? {
-            slug: value
-              .toLowerCase()
-              .trim()
-              .replace(/[^a-z0-9]+/g, "-")
-              .replace(/^-|-$/g, ""),
-          }
-        : {}),
+      ...(name === "title" ? { slug: slugify(value) } : {}),
     }));
+  }
+
+  function toggleGenre(genre: string, checked: boolean) {
+    setForm((previous) => {
+      const selected = previous.genre
+        .split(",")
+        .map((item) => item.trim())
+        .filter(Boolean);
+
+      const updated = checked
+        ? [...selected.filter((item) => item !== genre), genre]
+        : selected.filter((item) => item !== genre);
+
+      return {
+        ...previous,
+        genre: updated.join(", "),
+      };
+    });
   }
 
   function editMovie(movie: Movie) {
@@ -131,7 +224,6 @@ export default function AdminDashboard() {
     });
 
     setMessage("Editing: " + movie.title);
-
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
@@ -147,11 +239,7 @@ export default function AdminDashboard() {
     setSaving(true);
     setMessage("");
 
-    const normalizedSlug = form.slug
-      .toLowerCase()
-      .trim()
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/^-|-$/g, "");
+    const normalizedSlug = slugify(form.slug);
 
     const movieData = {
       ...form,
@@ -159,11 +247,11 @@ export default function AdminDashboard() {
       screenshots: form.screenshots
         .split("\n")
         .map((url) => url.trim())
-        .filter((url) => url.length > 0),
+        .filter(Boolean),
       platforms: form.platforms
         .split(",")
         .map((platform) => platform.trim())
-        .filter((platform) => platform.length > 0),
+        .filter(Boolean),
     };
 
     let error;
@@ -198,6 +286,131 @@ export default function AdminDashboard() {
     }
 
     setSaving(false);
+  }
+
+  // Download a sample CSV file.
+  function downloadCSVTemplate() {
+    const csv = [
+      "title,slug,year,category,poster,rating,genre,director,language,quality,story,screenshots,trailer_url,viewing_url,platforms",
+      'Example Movie,example-movie,2026,Bollywood,https://example.com/poster.jpg,8.5,"Drama, Heist",Director Name,Hindi,1080p,"Example movie story","https://example.com/shot1.jpg|https://example.com/shot2.jpg",https://youtube.com/watch?v=example,https://www.netflix.com/,Netflix|Prime Video',
+    ].join("\n");
+
+    const blob = new Blob(["\uFEFF" + csv], {
+      type: "text/csv;charset=utf-8;",
+    });
+
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+
+    link.href = url;
+    link.download = "movie-dekh-template.csv";
+    link.click();
+
+    URL.revokeObjectURL(url);
+  }
+
+  // Upload multiple movies from a CSV file.
+  async function handleBulkUpload(
+    e: React.ChangeEvent<HTMLInputElement>
+  ) {
+    const file = e.target.files?.[0];
+
+    if (!file) return;
+
+    setBulkUploading(true);
+    setMessage("");
+
+    try {
+      if (!file.name.toLowerCase().endsWith(".csv")) {
+        setMessage("Please select a CSV file.");
+        return;
+      }
+
+      const fileText = await file.text();
+      const rows = parseCSV(fileText);
+
+      if (rows.length < 2) {
+        setMessage("CSV file is empty or has no movie data.");
+        return;
+      }
+
+      const headers = rows[0].map((header, index) =>
+        header.replace(/^\uFEFF/, "").trim().toLowerCase()
+      );
+
+      if (!headers.includes("title")) {
+        setMessage("CSV must contain a title column.");
+        return;
+      }
+
+      const getValue = (row: string[], key: string) => {
+        const index = headers.indexOf(key);
+        return index === -1 ? "" : (row[index] || "").trim();
+      };
+
+      const movieData = rows.slice(1).map((row) => {
+        const title = getValue(row, "title");
+        const suppliedSlug = getValue(row, "slug");
+
+        return {
+          title,
+          slug: slugify(suppliedSlug || title),
+          year: getValue(row, "year"),
+          category: getValue(row, "category"),
+          poster: getValue(row, "poster"),
+          rating: getValue(row, "rating"),
+          genre: getValue(row, "genre"),
+          director: getValue(row, "director"),
+          language: getValue(row, "language"),
+          quality: getValue(row, "quality"),
+          story: getValue(row, "story"),
+          screenshots: splitList(getValue(row, "screenshots")),
+          trailer_url: getValue(row, "trailer_url"),
+          viewing_url: getValue(row, "viewing_url"),
+          platforms: splitList(getValue(row, "platforms")),
+        };
+      }).filter((movie) => movie.title && movie.slug);
+
+      if (movieData.length === 0) {
+        setMessage("No valid movies found. Check the title column.");
+        return;
+      }
+
+      let importedCount = 0;
+
+      // Upload in batches of 100 movies.
+      for (let i = 0; i < movieData.length; i += 100) {
+        const batch = movieData.slice(i, i + 100);
+
+        const { error } = await supabase
+          .from("movies")
+          .insert(batch);
+
+        if (error) {
+          await loadMovies();
+          setMessage(
+            `Upload stopped after ${importedCount} movies. Error: ${error.message}. Check for duplicate slugs.`
+          );
+          return;
+        }
+
+        importedCount += batch.length;
+      }
+
+      await loadMovies();
+
+      setMessage(
+        `Success! ${importedCount} movies uploaded successfully.`
+      );
+    } catch (error) {
+      setMessage(
+        "Upload Error: " +
+          (error instanceof Error ? error.message : "Unknown error")
+      );
+    } finally {
+      setBulkUploading(false);
+      e.target.value = "";
+    }
   }
 
   async function deleteMovie(movie: Movie) {
@@ -236,6 +449,11 @@ export default function AdminDashboard() {
   const inputClass =
     "w-full rounded-lg border border-zinc-700 bg-black p-3 text-white outline-none focus:border-red-600";
 
+  const selectedGenres = form.genre
+    .split(",")
+    .map((item) => item.trim())
+    .filter(Boolean);
+
   if (loading) {
     return (
       <main className="min-h-screen bg-[#090909] p-10 text-white">
@@ -265,6 +483,60 @@ export default function AdminDashboard() {
         <p className="mb-8 text-zinc-400">
           Manage your Movie Dekh website
         </p>
+
+        {/* BULK UPLOAD SECTION */}
+        <section className="mb-8 rounded-xl border border-red-900/50 bg-[#171717] p-6">
+          <h3 className="mb-2 text-xl font-bold">
+            Bulk Movie Upload
+          </h3>
+
+          <p className="mb-5 text-sm text-zinc-400">
+            CSV file se ek saath multiple movies upload karein.
+          </p>
+
+          <button
+            type="button"
+            onClick={downloadCSVTemplate}
+            className="mb-5 rounded-lg border border-zinc-600 px-4 py-2 text-sm font-semibold hover:bg-zinc-800"
+          >
+            Download CSV Sample
+          </button>
+
+          <div className="rounded-lg border border-dashed border-zinc-600 bg-black p-5">
+            <label className="mb-3 block font-semibold">
+              Select Your CSV File
+            </label>
+
+            <input
+              type="file"
+              accept=".csv,text/csv"
+              onChange={handleBulkUpload}
+              disabled={bulkUploading}
+              className="block w-full text-sm text-zinc-300 file:mr-4 file:rounded-lg file:border-0 file:bg-red-600 file:px-4 file:py-2 file:font-bold file:text-white hover:file:bg-red-700"
+            />
+
+            {bulkUploading && (
+              <p className="mt-4 text-sm text-yellow-400">
+                Uploading movies... Please wait. Do not close this page.
+              </p>
+            )}
+          </div>
+
+          <div className="mt-5 rounded-lg bg-black p-4 text-sm text-zinc-400">
+            <p className="mb-2 font-bold text-white">
+              CSV file instructions:
+            </p>
+            <ul className="list-inside list-disc space-y-2">
+              <li>Download the sample CSV first.</li>
+              <li>Each row should contain one movie.</li>
+              <li>Title is compulsory. Slug can be left blank.</li>
+              <li>Genre can contain multiple categories separated by commas. Keep it inside CSV quotes if it contains commas.</li>
+              <li>Screenshots and Platforms should be separated by | symbol.</li>
+              <li>Each movie must have a unique slug.</li>
+              <li>Poster and other image links must be direct image URLs.</li>
+            </ul>
+          </div>
+        </section>
 
         <section className="mb-8 rounded-xl border border-zinc-800 bg-[#171717] p-6">
           <h3 className="mb-6 text-xl font-bold">
@@ -322,13 +594,53 @@ export default function AdminDashboard() {
               className={inputClass}
             />
 
-            <input
-              name="genre"
-              value={form.genre}
-              onChange={updateField}
-              placeholder="Genre"
-              className={inputClass}
-            />
+            <div className="rounded-xl border border-zinc-700 bg-black p-4 md:col-span-2">
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                <label className="font-bold">
+                  Select Movie Categories
+                </label>
+
+                <span className="rounded-full bg-red-600/20 px-3 py-1 text-xs text-red-400">
+                  {selectedGenres.length} Selected
+                </span>
+              </div>
+
+              <p className="mb-4 text-xs text-zinc-400">
+                Ek movie ke liye multiple categories select kar sakte ho.
+              </p>
+
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3">
+                {genreOptions.map((genre) => (
+                  <label
+                    key={genre}
+                    className={`flex cursor-pointer items-center gap-3 rounded-lg border p-3 text-sm transition-all ${
+                      selectedGenres.includes(genre)
+                        ? "border-red-600 bg-red-950/40 text-white"
+                        : "border-zinc-800 bg-[#171717] text-zinc-300 hover:border-zinc-600"
+                    }`}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={selectedGenres.includes(genre)}
+                      onChange={(e) =>
+                        toggleGenre(genre, e.target.checked)
+                      }
+                      className="h-4 w-4 accent-red-600"
+                    />
+                    {genre}
+                  </label>
+                ))}
+              </div>
+
+              <div className="mt-4 rounded-lg bg-[#171717] p-3">
+                <p className="mb-1 text-xs text-zinc-500">
+                  Selected categories:
+                </p>
+                <p className="text-sm text-red-400">
+                  {selectedGenres.join(", ") || "No category selected"}
+                </p>
+              </div>
+            </div>
 
             <input
               name="director"
@@ -448,7 +760,9 @@ export default function AdminDashboard() {
           </form>
 
           {message && (
-            <p className="mt-4 text-sm text-red-400">{message}</p>
+            <p className="mt-4 whitespace-pre-wrap text-sm text-red-400">
+              {message}
+            </p>
           )}
         </section>
 
@@ -473,6 +787,10 @@ export default function AdminDashboard() {
 
                     <p className="text-sm text-zinc-400">
                       {movie.year || "Year N/A"} · {movie.category || "Category N/A"}
+                    </p>
+
+                    <p className="text-xs text-zinc-500">
+                      Genres: {movie.genre || "Not selected"}
                     </p>
 
                     <p className="text-xs text-zinc-500">

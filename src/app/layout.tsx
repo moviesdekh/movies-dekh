@@ -1,10 +1,72 @@
 
 import type { Metadata } from "next";
+import { Nosifer } from "next/font/google";
 import "./globals.css";
 
+const nosifer = Nosifer({
+  weight: "400",
+  subsets: ["latin"],
+  variable: "--font-nosifer",
+});
+
 export const metadata: Metadata = {
-  title: "MOVIES DEKH",
-  description: "Watch and explore movies on Movies Dekh",
+  metadataBase: new URL("https://moviesdekh.com"),
+
+  title: {
+    default: "MOVIES DEKH - Movies, Web Series & Box Office News",
+    template: "%s | MOVIES DEKH",
+  },
+
+  description:
+    "Discover the latest movies, web series, movie reviews, ratings, streaming platforms, box office collections and entertainment news on MOVIES DEKH.",
+
+  applicationName: "MOVIES DEKH",
+
+  keywords: [
+    "MOVIES DEKH",
+    "Latest Movies",
+    "Movies Reviews",
+    "Web Series",
+    "OTT Movies",
+    "Streaming Platforms",
+    "Box Office Collection",
+    "Box Office News",
+    "Movie Ratings",
+    "Upcoming Movies",
+  ],
+
+  authors: [{ name: "MOVIES DEKH" }],
+  publisher: "MOVIES DEKH",
+
+  alternates: {
+    canonical: "/",
+  },
+
+  openGraph: {
+    type: "website",
+    locale: "en_IN",
+    url: "https://moviesdekh.com",
+    siteName: "MOVIES DEKH",
+    title: "MOVIES DEKH - Movies, Web Series & Box Office News",
+    description:
+      "Discover movies, web series, reviews, ratings, streaming platforms and the latest box office news.",
+  },
+
+  twitter: {
+    card: "summary_large_image",
+    title: "MOVIES DEKH - Movies, Web Series & Box Office News",
+    description:
+      "Discover movies, web series, reviews, ratings, streaming platforms and the latest box office news.",
+  },
+
+  robots: {
+    index: true,
+    follow: true,
+    googleBot: {
+      index: true,
+      follow: true,
+    },
+  },
 };
 
 export default function RootLayout({
@@ -14,13 +76,9 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en">
-      <head>
-        <link
-          href="https://fonts.googleapis.com/css2?family=Nosifer&display=swap"
-          rel="stylesheet"
-        />
-      </head>
-      <body className="min-h-screen bg-[#080808] text-white">
+      <body
+        className={`${nosifer.variable} min-h-screen bg-[#080d18] text-white`}
+      >
         {children}
       </body>
     </html>
