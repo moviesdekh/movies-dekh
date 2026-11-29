@@ -43,7 +43,7 @@ const platforms = ["Netflix", "Prime Video", "JioHotstar", "ZEE5", "SonyLIV"];
 const columns = "*";
 
 const rowStyle =
-  "flex gap-4 overflow-x-auto scroll-smooth pb-5 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden";
+  "flex gap-3 overflow-x-auto scroll-smooth pb-4 sm:gap-4 sm:pb-5 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden";
 
 function getToday() {
   return new Intl.DateTimeFormat("en-CA", {
@@ -306,7 +306,7 @@ function MovieCard({ movie }: { movie: Movie }) {
 
   return (
     <article
-      className="group w-[145px] shrink-0 sm:w-[170px] md:w-[190px]"
+      className="group w-[118px] shrink-0 sm:w-[170px] md:w-[190px]"
       onMouseEnter={() => setPreview(true)}
       onMouseLeave={() => setPreview(false)}
     >
@@ -356,7 +356,7 @@ function MovieCard({ movie }: { movie: Movie }) {
       </div>
 
       <Link href={`/movie/${movie.slug}`}>
-        <h3 className="mt-3 truncate text-xs font-extrabold group-hover:text-red-500 sm:text-sm">
+        <h3 className="mt-2 truncate text-[11px] font-extrabold group-hover:text-red-500 sm:mt-3 sm:text-sm">
           {movie.title}
         </h3>
         <p className="mt-1 truncate text-[10px] text-gray-500">
@@ -408,7 +408,7 @@ function MovieRow({
   if (!movies.length) return null;
 
   return (
-    <section className="mb-16">
+    <section className="mb-9 sm:mb-16">
       <SectionHeading title={title} accent={accent} subtitle={subtitle} id={id} />
       <div id={id} className={rowStyle}>
         {movies.map((movie) => <MovieCard key={movie.id} movie={movie} />)}
@@ -425,7 +425,7 @@ function TopFiveSection({ items, label }: { items: Movie[]; label: string }) {
   if (!uniqueItems.length) return null;
 
   return (
-    <section className="mb-16">
+    <section className="mb-9 sm:mb-16">
       <div className="mb-6 flex items-center gap-4">
         <h2 className="text-3xl font-black uppercase sm:text-5xl">
           TOP <span className="text-red-600">5</span>
@@ -1247,7 +1247,7 @@ export default function Home() {
               </h2>
             </div>
 
-            <div className="flex flex-wrap items-center justify-center gap-4">
+            <div className="grid grid-cols-2 items-center justify-center gap-2 sm:flex sm:flex-wrap sm:gap-4">
               {platforms.map((platform) => (
                 <button
                   key={platform}
@@ -1256,7 +1256,7 @@ export default function Home() {
                     setSelectedPlatform(platform);
                     setSelectedCategory("ALL");
                   }}
-                  className="group flex h-[92px] w-[155px] items-center justify-center overflow-hidden rounded-xl border border-white/10 bg-[#111] p-4 transition-all duration-300 hover:-translate-y-1 hover:border-white/30 hover:bg-[#191919]"
+                  className="group flex h-[76px] w-full items-center justify-center sm:h-[92px] sm:w-[155px] overflow-hidden rounded-xl border border-white/10 bg-[#111] p-4 transition-all duration-300 hover:-translate-y-1 hover:border-white/30 hover:bg-[#191919]"
                 >
                   {platform === "Netflix" && (
                     <span className="text-[27px] font-black tracking-[-2px] text-[#E50914]">
@@ -1328,10 +1328,10 @@ export default function Home() {
             <div className="relative overflow-hidden rounded-2xl border border-white/[0.12] bg-[#101010] shadow-[0_25px_90px_rgba(0,0,0,0.45)]">
               <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_85%_20%,rgba(150,15,35,0.16),transparent_45%)]" />
 
-              <div className="relative grid items-center gap-7 p-4 sm:p-7 md:grid-cols-[300px_1fr] md:gap-10 lg:p-9">
+              <div className="relative grid grid-cols-[112px_minmax(0,1fr)] items-start gap-4 p-3 sm:gap-7 sm:p-7 md:grid-cols-[300px_1fr] md:gap-10 lg:p-9">
                 <Link
                   href={`/movie/${featuredMovie.slug}`}
-                  className="group relative mx-auto block w-full max-w-[260px] overflow-hidden rounded-xl border border-white/10 bg-[#191919] shadow-[0_18px_55px_rgba(0,0,0,0.5)] md:max-w-[300px]"
+                  className="group relative mx-auto block w-full max-w-[260px] overflow-hidden rounded-lg sm:rounded-xl border border-white/10 bg-[#191919] shadow-[0_18px_55px_rgba(0,0,0,0.5)] md:max-w-[300px]"
                 >
                   {featuredMovie.poster ? (
                     <PosterImage
@@ -1365,7 +1365,7 @@ export default function Home() {
                     Latest {isWebSeries(featuredMovie) ? "Web Series" : "Movie"}
                   </p>
 
-                  <h1 className="max-w-3xl break-words text-3xl font-black uppercase leading-[1.08] tracking-tight sm:text-4xl md:text-5xl lg:text-6xl">
+                  <h1 className="max-w-3xl break-words text-xl font-black uppercase leading-tight tracking-tight sm:text-4xl md:text-5xl lg:text-6xl">
                     {featuredMovie.title}
                   </h1>
 
@@ -1447,7 +1447,7 @@ export default function Home() {
       </section>
 
       {/* MAIN CONTENT */}
-      <div className="relative z-20 mx-auto max-w-[1550px] px-5 md:px-10">
+      <div className="relative z-20 mx-auto max-w-[1550px] px-3 sm:px-5 md:px-10">
 
         {!selectedPlatform && watchlistMovies.length > 0 && (
           <MovieRow
@@ -1508,11 +1508,11 @@ export default function Home() {
             ))}
 
             {upcomingMovies.length > 0 && (
-              <section className="mb-16">
+              <section className="mb-9 sm:mb-16">
                 <SectionHeading title="Coming" accent="Soon" subtitle="Upcoming movie releases" id="upcoming-movies" />
                 <div id="upcoming-movies" className={rowStyle}>
                   {upcomingMovies.map((movie) => (
-                    <Link href={`/movie/${movie.slug}`} key={movie.id} className="group w-[145px] shrink-0 sm:w-[170px] md:w-[190px]">
+                    <Link href={`/movie/${movie.slug}`} key={movie.id} className="group w-[118px] shrink-0 sm:w-[170px] md:w-[190px]">
                       <div className="relative aspect-[2/3] overflow-hidden rounded-lg bg-[#191919]">
                         {movie.poster && <PosterImage src={movie.poster} alt={movie.title} loading="lazy" decoding="async" className="h-full w-full object-cover group-hover:scale-110" />}
                         <span className="absolute left-2 top-2 rounded bg-red-600 px-2 py-1 text-[9px] font-black">COMING SOON</span>
@@ -1554,6 +1554,7 @@ export default function Home() {
     </main>
   );
 }
+
 
 
 
