@@ -989,7 +989,7 @@ export default function Home() {
                 type="button"
                 onClick={() => setMenuOpen(false)}
                 aria-label="Close menu"
-                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border-2 border-red-500 bg-red-600 text-3xl font-bold leading-none text-white shadow-lg shadow-red-600/30 hover:bg-red-700"
+                className="fixed right-5 top-5 z-[120] flex h-12 w-12 items-center justify-center rounded-full border-2 border-white bg-red-600 text-3xl font-bold leading-none text-white shadow-xl shadow-red-600/40"
               >
                 ×
               </button>
@@ -1557,4 +1557,5 @@ export default function Home() {
     </main>
   );
 }
+
 
