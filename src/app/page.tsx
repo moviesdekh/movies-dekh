@@ -436,9 +436,9 @@ function TopFiveSection({ items, label }: { items: Movie[]; label: string }) {
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-5 sm:grid-cols-3 md:grid-cols-5">
+      <div className="flex gap-3 overflow-x-auto scroll-smooth pb-4 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden sm:gap-5 sm:pb-5">
         {uniqueItems.map((movie, index) => (
-          <Link href={`/movie/${movie.slug}`} key={String(movie.id)} className="group relative flex items-end">
+          <Link href={`/movie/${movie.slug}`} key={String(movie.id)} className="group relative flex w-[145px] shrink-0 items-end sm:w-[190px] md:w-[220px]">
             <span className="absolute -left-1 bottom-0 text-[105px] font-black leading-[0.8] text-transparent [-webkit-text-stroke:1px_#a91e32] sm:text-[140px]">
               {index + 1}
             </span>
@@ -1554,6 +1554,7 @@ export default function Home() {
     </main>
   );
 }
+
 
 
 
