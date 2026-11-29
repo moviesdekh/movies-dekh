@@ -295,7 +295,7 @@ function SectionHeading({
     </div>
   );
 }
-function MovieCard({ movie }: { movie: Movie }) {
+function MovieCard({ movie, priority = false }: { movie: Movie; priority?: boolean }) {
   const [saved, setSaved] = useState(false);
   const [preview, setPreview] = useState(false);
   const videoId = getYouTubeVideoId(movie.trailer_url);
@@ -336,7 +336,7 @@ function MovieCard({ movie }: { movie: Movie }) {
             <PosterImage
               src={movie.poster}
               alt={movie.title}
-              loading="lazy"
+              loading={priority ? "eager" : "lazy"} fetchPriority={priority ? "high" : "auto"}
               decoding="async"
               className={`h-full w-full object-cover group-hover:scale-110 ${preview && videoId ? "opacity-0" : ""}`}
             />
@@ -401,7 +401,7 @@ function WideCard({ movie }: { movie: Movie }) {
           <PosterImage
             src={movie.poster}
             alt={movie.title}
-            loading="lazy"
+            loading="lazy" fetchPriority="auto"
             decoding="async"
             className="h-full w-full object-contain group-hover:scale-[1.03]"
           />
@@ -437,7 +437,7 @@ function MovieRow({
     <section className="mb-9 sm:mb-16">
       <SectionHeading title={title} accent={accent} subtitle={subtitle} id={id} />
       <div id={id} className={rowStyle}>
-        {movies.map((movie) => <MovieCard key={movie.id} movie={movie} />)}
+        {movies.map((movie, index) => <MovieCard key={movie.id} movie={movie} priority={index < 4} />)}
       </div>
     </section>
   );
@@ -1363,6 +1363,7 @@ export default function Home() {
                     <PosterImage
                       src={featuredMovie.poster}
                       alt={featuredMovie.title}
+                      loading="eager" fetchPriority="high"
                       className="aspect-[2/3] h-full w-full object-cover transition-transform duration-700 group-hover:scale-[1.04]"
                     />
                   ) : (
