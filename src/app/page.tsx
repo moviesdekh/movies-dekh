@@ -419,6 +419,7 @@ function MovieRow({
   movies,
   id,
   loading = false,
+  priorityCount = 4,
 }: {
   title: string;
   accent: string;
@@ -426,6 +427,7 @@ function MovieRow({
   movies: Movie[];
   id: string;
   loading?: boolean;
+  priorityCount?: number;
 }) {
   if (!loading && !movies.length) return null;
 
