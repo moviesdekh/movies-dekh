@@ -244,11 +244,11 @@ function SectionHeading({
     <div className="mb-6 flex items-end justify-between gap-3 border-l-2 border-red-600 pl-4">
       <div>
         {subtitle && (
-          <p className="mb-1 text-[9px] font-bold uppercase tracking-[3px] text-red-500">
+          <p className="mb-1 text-[7px] font-bold uppercase tracking-[1.5px] sm:text-[9px] sm:tracking-[3px] text-red-500">
             {subtitle}
           </p>
         )}
-        <h2 className="text-lg font-black uppercase tracking-tight sm:text-2xl">
+        <h2 className="text-[13px] font-black uppercase tracking-tight sm:text-2xl">
           {title} <span className="text-red-500">{accent}</span>
         </h2>
       </div>
@@ -1236,18 +1236,18 @@ export default function Home() {
 
       {/* STREAMING PLATFORMS */}
       {!selectedPlatform && (
-        <section className="border-b border-white/[0.06] bg-[#080808] px-5 pb-8 pt-28 md:px-10 md:pt-32">
+        <section className="border-b border-white/[0.06] bg-[#080808] px-3 pb-5 pt-24 sm:px-5 sm:pb-8 md:px-10 md:pt-32">
           <div className="mx-auto max-w-[1550px]">
-            <div className="mb-7 text-center">
-              <p className="mb-1 text-[9px] font-bold uppercase tracking-[3px] text-red-500">
+            <div className="mb-4 text-center sm:mb-7">
+              <p className="mb-1 text-[7px] font-bold uppercase tracking-[1.5px] sm:text-[9px] sm:tracking-[3px] text-red-500">
                 Find titles across your favourite platforms
               </p>
-              <h2 className="text-lg font-black uppercase tracking-tight sm:text-2xl">
+              <h2 className="text-[13px] font-black uppercase tracking-tight sm:text-2xl">
                 Explore <span className="text-red-500">Streaming Platforms</span>
               </h2>
             </div>
 
-            <div className="grid grid-cols-2 items-center justify-center gap-2 sm:flex sm:flex-wrap sm:gap-4">
+            <div className="grid grid-cols-5 items-center gap-1.5 sm:flex sm:flex-wrap sm:justify-center sm:gap-4">
               {platforms.map((platform) => (
                 <button
                   key={platform}
@@ -1256,48 +1256,48 @@ export default function Home() {
                     setSelectedPlatform(platform);
                     setSelectedCategory("ALL");
                   }}
-                  className="group flex h-[76px] w-full items-center justify-center sm:h-[92px] sm:w-[155px] overflow-hidden rounded-xl border border-white/10 bg-[#111] p-4 transition-all duration-300 hover:-translate-y-1 hover:border-white/30 hover:bg-[#191919]"
+                  className="group flex h-[58px] min-w-0 w-full items-center justify-center sm:h-[92px] sm:w-[155px] overflow-hidden rounded-lg border border-white/10 bg-[#111] p-1 sm:rounded-xl sm:p-4 transition-all duration-300 hover:-translate-y-1 hover:border-white/30 hover:bg-[#191919]"
                 >
                   {platform === "Netflix" && (
-                    <span className="text-[27px] font-black tracking-[-2px] text-[#E50914]">
+                    <span className="text-[10px] font-black tracking-[-1px] text-[#E50914] sm:text-[27px] sm:tracking-[-2px]">
                       NETFLIX
                     </span>
                   )}
 
                   {platform === "Prime Video" && (
                     <div className="flex flex-col items-center leading-none">
-                      <span className="text-[23px] font-bold tracking-[-1.5px] text-white">prime</span>
-                      <span className="relative -mt-0.5 text-[17px] font-bold tracking-tight text-[#00A8E1]">
+                      <span className="text-[12px] font-bold tracking-[-1px] text-white sm:text-[23px] sm:tracking-[-1.5px]">prime</span>
+                      <span className="relative -mt-0.5 text-[10px] font-bold tracking-tight text-[#00A8E1] sm:text-[17px]">
                         video
-                        <span className="absolute -bottom-1 left-1 h-[3px] w-[52px] -rotate-[5deg] rounded-full bg-[#00A8E1]" />
+                        <span className="absolute -bottom-1 left-1 h-[2px] w-[24px] sm:h-[3px] sm:w-[52px] -rotate-[5deg] rounded-full bg-[#00A8E1]" />
                       </span>
                     </div>
                   )}
 
                   {platform === "JioHotstar" && (
                     <div className="flex flex-col items-center leading-none">
-                      <span className="bg-gradient-to-r from-[#00C6FF] via-[#4776E6] to-[#9B51E0] bg-clip-text text-[25px] font-black tracking-[-1.5px] text-transparent">
+                      <span className="bg-gradient-to-r from-[#00C6FF] via-[#4776E6] to-[#9B51E0] bg-clip-text text-[8px] font-black tracking-[-0.8px] text-transparent sm:text-[25px] sm:tracking-[-1.5px]">
                         JioHotstar
                       </span>
-                      <span className="mt-2 h-[3px] w-16 rounded-full bg-gradient-to-r from-[#00C6FF] via-[#4776E6] to-[#9B51E0]" />
+                      <span className="mt-1 h-[2px] w-5 sm:mt-2 sm:h-[3px] sm:w-16 rounded-full bg-gradient-to-r from-[#00C6FF] via-[#4776E6] to-[#9B51E0]" />
                     </div>
                   )}
 
                   {platform === "ZEE5" && (
-                    <div className="flex items-center gap-2">
-                      <span className="flex h-11 w-11 items-center justify-center rounded-full border-[3px] border-[#A855F7] bg-gradient-to-br from-[#5B21B6] via-[#9333EA] to-[#EC4899] text-[19px] font-black text-white">
+                    <div className="flex items-center gap-0.5 sm:gap-2">
+                      <span className="flex h-6 w-6 items-center justify-center rounded-full border-2 sm:h-11 sm:w-11 sm:border-[3px] border-[#A855F7] bg-gradient-to-br from-[#5B21B6] via-[#9333EA] to-[#EC4899] text-[11px] font-black text-white sm:text-[19px]">
                         Z
                       </span>
-                      <span className="text-[25px] font-black tracking-[-1px] text-white">ZEE5</span>
+                      <span className="text-[10px] font-black tracking-tight text-white sm:text-[25px] sm:tracking-[-1px]">ZEE5</span>
                     </div>
                   )}
 
                   {platform === "SonyLIV" && (
                     <div className="flex flex-col items-center leading-none">
-                      <span className="bg-gradient-to-r from-[#FFB000] via-[#FF3D81] to-[#9B4DFF] bg-clip-text text-[27px] font-black tracking-[-1.5px] text-transparent">
+                      <span className="bg-gradient-to-r from-[#FFB000] via-[#FF3D81] to-[#9B4DFF] bg-clip-text text-[10px] font-black tracking-[-0.8px] text-transparent sm:text-[27px] sm:tracking-[-1.5px]">
                         SONYLIV
                       </span>
-                      <span className="mt-2 h-[3px] w-16 rounded-full bg-gradient-to-r from-[#FFB000] via-[#FF3D81] to-[#9B4DFF]" />
+                      <span className="mt-1 h-[2px] w-5 sm:mt-2 sm:h-[3px] sm:w-16 rounded-full bg-gradient-to-r from-[#FFB000] via-[#FF3D81] to-[#9B4DFF]" />
                     </div>
                   )}
                 </button>
@@ -1463,7 +1463,7 @@ export default function Home() {
           <section className="mb-16 rounded-2xl border border-white/[0.08] bg-gradient-to-br from-[#121212] to-[#080808] p-5 sm:p-7">
             <div className="mb-5 flex items-center justify-between gap-3">
               <div>
-                <p className="mb-1 text-[9px] font-bold uppercase tracking-[3px] text-red-500">Your selection</p>
+                <p className="mb-1 text-[7px] font-bold uppercase tracking-[1.5px] sm:text-[9px] sm:tracking-[3px] text-red-500">Your selection</p>
                 <h2 className="text-xl font-black uppercase">{selectedPlatform} <span className="text-red-600">Titles</span></h2>
               </div>
               <button onClick={clearFilters} className="rounded-full border border-white/15 px-4 py-2 text-[10px] font-bold text-gray-400 hover:border-red-600 hover:text-white">Clear ×</button>
@@ -1554,6 +1554,7 @@ export default function Home() {
     </main>
   );
 }
+
 
 
 
