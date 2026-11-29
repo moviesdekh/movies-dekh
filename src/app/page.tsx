@@ -1523,17 +1523,17 @@ export default function Home() {
             <TopFiveSection items={topFiveWebSeries} label="Web Series" />
             <MovieRow loading={loading} id="trending-movies" title="Top Rated" accent="Movies" subtitle="Highest rated movies first" movies={trendingMovies.slice(0, 10)} />
 
-            <MovieRow id="holiday-romcoms" priorityCount={7} title="Holiday" accent="RomComs" subtitle="Romance and comedy picks" movies={holidayRomComs} />
+            <MovieRow loading={loading} id="holiday-romcoms" priorityCount={7} title="Holiday" accent="RomComs" subtitle="Romance and comedy picks" movies={holidayRomComs} />
             <MovieRow id="highly-rated-free" title="Watch Highly Rated" accent="Movies & Shows for Free" subtitle="Free-to-watch titles rated 7 and above" movies={highlyRatedFreeTitles} />
             <MovieRow id="free-movies-shows" title="Free Movies &" accent="Shows to Watch" subtitle="Titles listed on free streaming services" movies={freeTitles} />
             <MovieRow id="anticipated-theaters" title="Most Anticipated" accent="Movies in Theaters Right Now" subtitle="Recent releases, sorted by rating" movies={mostAnticipatedInTheaters} />
-            <MovieRow id="action-movies" priorityCount={7} title="Top" accent="Action Movies" subtitle="Action genre movies" movies={actionMovies} />
+            <MovieRow loading={loading} id="action-movies" priorityCount={7} title="Top" accent="Action Movies" subtitle="Action genre movies" movies={actionMovies} />
             <MovieRow id="superhero-movies" title="Superhero" accent="Movies" subtitle="Comic book and superhero picks" movies={superheroMovies} />
-            <MovieRow id="science-fiction-movies" priorityCount={7} title="Top" accent="Science-Fiction Movies" subtitle="Science fiction picks" movies={scienceFictionMovies} />
+            <MovieRow loading={loading} id="science-fiction-movies" priorityCount={7} title="Top" accent="Science-Fiction Movies" subtitle="Science fiction picks" movies={scienceFictionMovies} />
             <MovieRow id="mystery-thriller-shows" title="Top Mystery &" accent="Thriller Shows" subtitle="Mystery, thriller and suspense series" movies={mysteryThrillerShows} />
             <MovieRow id="horror-movies" title="Top Horror" accent="Movies" subtitle="Horror picks" movies={horrorMovies} />
             <MovieRow id="comedy-movies" title="Top Comedy" accent="Movies" subtitle="Comedy picks" movies={comedyMovies} />
-            <MovieRow id="crime-movies" priorityCount={7} title="Top Crime" accent="Movies" subtitle="Crime and gangster picks" movies={crimeMovies} />
+            <MovieRow loading={loading} id="crime-movies" priorityCount={7} title="Top Crime" accent="Movies" subtitle="Crime and gangster picks" movies={crimeMovies} />
 
             {platforms.map((platform, index) => (
               <MovieRow
