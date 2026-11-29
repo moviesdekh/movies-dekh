@@ -321,7 +321,6 @@ export default function BulkUploadPage() {
         )
       );
 
-      // TMDB fetch failures history
       await writeHistory(
         results
           .filter((item) => item.error)
@@ -485,7 +484,6 @@ export default function BulkUploadPage() {
       return;
     }
 
-    // Remaining duplicate SKIP records
     const remainingSkipped = previews.filter(
       (item) =>
         item.movie &&
@@ -573,7 +571,8 @@ export default function BulkUploadPage() {
               : [],
           };
 
-          let error;
+          let wasUpdated = Boolean(item.existing);
+          let error: any = null;
 
           if (item.existing) {
             const result = await supabase
@@ -583,25 +582,74 @@ export default function BulkUploadPage() {
 
             error = result.error;
           } else {
-            const result = await supabase
+            // पहले से मौजूद slug की जाँच
+            const existingResult = await supabase
               .from("movies")
-              .insert([movieToSave]);
+              .select("id")
+              .eq("slug", slug)
+              .maybeSingle();
 
-            error = result.error;
+            if (existingResult.error) {
+              throw new Error(
+                `Duplicate check failed: ${getErrorMessage(existingResult.error)}`
+              );
+            }
+
+            if (existingResult.data?.id) {
+              // रिकॉर्ड मौजूद है, इसलिए उसी को अपडेट करो
+              const updateResult = await supabase
+                .from("movies")
+                .update(movieToSave)
+                .eq("id", existingResult.data.id);
+
+              error = updateResult.error;
+              wasUpdated = !error;
+            } else {
+              // नया रिकॉर्ड जोड़ो; साथ में unique slug conflict भी संभालो
+              const insertResult = await supabase
+                .from("movies")
+                .insert([movieToSave]);
+
+              error = insertResult.error;
+
+              if (error?.code === "23505") {
+                // किसी दूसरे अनुरोध ने इसी slug को पहले जोड़ दिया हो
+                const retryLookup = await supabase
+                  .from("movies")
+                  .select("id")
+                  .eq("slug", slug)
+                  .maybeSingle();
+
+                if (retryLookup.error) {
+                  throw new Error(
+                    `Duplicate retry check failed: ${getErrorMessage(retryLookup.error)}`
+                  );
+                }
+
+                if (retryLookup.data?.id) {
+                  const retryUpdate = await supabase
+                    .from("movies")
+                    .update(movieToSave)
+                    .eq("id", retryLookup.data.id);
+
+                  error = retryUpdate.error;
+                  wasUpdated = !error;
+                }
+              }
+            }
           }
 
           if (error) {
             throw new Error(`Supabase: ${getErrorMessage(error)}`);
           }
 
-          // Successful save/update history
           await writeHistory([
             {
               title: movie.title,
               slug: movie.slug,
               content_type: movie.content_type,
-              action: item.existing ? "UPDATED" : "SAVED",
-              details: item.existing
+              action: wasUpdated ? "UPDATED" : "SAVED",
+              details: wasUpdated
                 ? "Existing movie updated successfully."
                 : "New movie added successfully.",
             },
@@ -619,7 +667,6 @@ export default function BulkUploadPage() {
 
           errors.push(`${movie.title}: ${errorText}`);
 
-          // Failed upload history
           await writeHistory([
             {
               title: movie.title,

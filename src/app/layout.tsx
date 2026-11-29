@@ -1,6 +1,7 @@
 
 import type { Metadata } from "next";
 import { Nosifer } from "next/font/google";
+import { Analytics } from "@vercel/analytics/next";
 import "./globals.css";
 
 const nosifer = Nosifer({
@@ -80,6 +81,7 @@ export default function RootLayout({
         className={`${nosifer.variable} min-h-screen bg-[#080d18] text-white`}
       >
         {children}
+        <Analytics />
       </body>
     </html>
   );

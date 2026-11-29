@@ -1,0 +1,264 @@
+
+  // AUTOMATIC BULK FETCH
+  async function fetchAllMovies() {
+    if (
+      bulkRunning ||
+      movieTypesLoading ||
+      movieTypesError ||
+      bulkMovies.length === 0
+    ) {
+      return;
+    }
+
+    const totalMovies = bulkMovies.length;
+
+    const confirmed = window.confirm(
+      `Total ${totalMovies} movies ki Box Office tracking ON karke automatic fetching shuru karein?\n\n${skippedSeriesCount} WEB SERIES / TV SHOW automatically skip honge.\n\nSystem ek-ek movie fetch karega. Har movie ke beech 8 seconds ka gap rahega. Sacnilk rate limit aane par retry aur extra wait hoga. Ismein kaafi samay lag sakta hai.`
+    );
+
+    if (!confirmed) return;
+
+    setBulkRunning(true);
+    setMessage("");
+    setBulkFailures([]);
+    setBulkProgress({
+      done: 0,
+      total: totalMovies,
+      success: 0,
+      failed: 0,
+    });
+
+    try {
+      const accessToken = await getAccessToken();
+
+      // Existing tracking records load karke saved URLs preserve karo.
+      const { data: existingRows, error: existingError } = await supabase
+        .from("box_office_tracking")
+        .select("*");
+
+      if (existingError) {
+        throw new Error(
+          "Existing tracking load error: " + existingError.message
+        );
+      }
+
+      const existingTrackingMap = new Map<number, Tracking>();
+
+      ((existingRows || []) as Tracking[]).forEach((item) => {
+        existingTrackingMap.set(item.movie_id, item);
+      });
+
+      // Sab eligible movies ki tracking automatically ON karo.
+      for (let i = 0; i < bulkMovies.length; i += 500) {
+        const chunk = bulkMovies.slice(i, i + 500);
+
+        const rows = chunk.map((movie) => {
+          const existing = existingTrackingMap.get(movie.id);
+
+          return {
+            movie_id: movie.id,
+            enabled: true,
+            source_name: SOURCE_NAME,
+            source_movie_url: existing?.source_movie_url || null,
+            tracking_status: "Pending",
+            last_checked_at: existing?.last_checked_at || null,
+            last_updated_at: existing?.last_updated_at || null,
+            error_message: null,
+            updated_at: new Date().toISOString(),
+          };
+        });
+
+        const { error } = await supabase
+          .from("box_office_tracking")
+          .upsert(rows, { onConflict: "movie_id" });
+
+        if (error) {
+          throw new Error("Tracking enable error: " + error.message);
+        }
+      }
+
+      // UI mein bhi tracking ON dikhao.
+      setEnabled((previous) => {
+        const next = { ...previous };
+
+        bulkMovies.forEach((movie) => {
+          next[movie.id] = true;
+        });
+
+        return next;
+      });
+
+      const updatedTrackingRows: Tracking[] = bulkMovies.map((movie) => {
+        const existing = existingTrackingMap.get(movie.id);
+
+        return {
+          movie_id: movie.id,
+          enabled: true,
+          source_name: SOURCE_NAME,
+          source_movie_url: existing?.source_movie_url || null,
+          last_checked_at: existing?.last_checked_at || null,
+          last_updated_at: existing?.last_updated_at || null,
+          tracking_status: "Pending",
+          error_message: null,
+        };
+      });
+
+      setTracking((previous) => {
+        const bulkIds = new Set(bulkMovies.map((movie) => movie.id));
+
+        return [
+          ...previous.filter((item) => !bulkIds.has(item.movie_id)),
+          ...updatedTrackingRows,
+        ];
+      });
+
+      let completed = 0;
+      let succeeded = 0;
+      let failed = 0;
+
+      const failures: BulkFailure[] = [];
+
+      // Ek-ek movie fetch karo. 429 par same movie retry karo.
+      for (let i = 0; i < bulkMovies.length; i++) {
+        const movie = bulkMovies[i];
+
+        try {
+          let fetched = false;
+          let lastError: unknown = null;
+
+          // Maximum 3 attempts: first try + 2 retries.
+          for (let attempt = 0; attempt < 3; attempt++) {
+            try {
+              const result = await fetchMovie(movie, accessToken);
+
+              succeeded++;
+              fetched = true;
+
+              console.log(
+                `BULK FETCH SUCCESS: ${movie.title}`,
+                result.message
+              );
+
+              break;
+            } catch (error) {
+              lastError = error;
+
+              const errorStatus = (
+                error as Error & { status?: number }
+              ).status;
+
+              // Sirf 429 par retry. Baaki errors par retry nahi.
+              if (errorStatus === 429 && attempt < 2) {
+                const waitTime = 30000 * (attempt + 1);
+
+                console.warn(
+                  `${movie.title}: Sacnilk rate limit. Retry ${attempt + 1}/2 after ${waitTime / 1000} seconds.`
+                );
+
+                await sleep(waitTime);
+                continue;
+              }
+
+              throw error;
+            }
+          }
+
+          if (!fetched) {
+            throw lastError instanceof Error
+              ? lastError
+              : new Error("Movie fetch nahi ho payi.");
+          }
+        } catch (error) {
+          failed++;
+
+          const errorMessage =
+            error instanceof Error
+              ? error.message
+              : "Unknown fetch error";
+
+          const errorCode = (
+            error as Error & { code?: string; status?: number }
+          ).code || "";
+
+          const errorStatus = (
+            error as Error & { status?: number }
+          ).status;
+
+          failures.push({
+            title: movie.title,
+            error: errorMessage,
+          });
+
+          console.warn(
+            `BULK FETCH FAILED: ${movie.title}`,
+            errorMessage
+          );
+
+          // Failed movie ka status aur error database mein save karo.
+          let trackingStatus = "Fetch Failed";
+
+          if (errorStatus === 429 || errorCode === "RATE_LIMIT") {
+            trackingStatus = "Rate Limited";
+          } else if (
+            errorStatus === 404 ||
+            errorCode === "NOT_FOUND"
+          ) {
+            trackingStatus = "Not Found";
+          } else if (errorCode === "INCOMPLETE_FIGURES") {
+            trackingStatus = "Incomplete Figures";
+          } else if (errorCode === "MISSING_YEAR") {
+            trackingStatus = "Missing Year";
+          }
+
+          const { error: updateError } = await supabase
+            .from("box_office_tracking")
+            .update({
+              tracking_status: trackingStatus,
+              error_message: errorMessage,
+              updated_at: new Date().toISOString(),
+            })
+            .eq("movie_id", movie.id);
+
+          if (updateError) {
+            console.error(
+              `Tracking error save failed: ${movie.title}`,
+              updateError.message
+            );
+          }
+        }
+
+        completed++;
+
+        setBulkProgress({
+          done: completed,
+          total: totalMovies,
+          success: succeeded,
+          failed,
+        });
+
+        setBulkFailures([...failures]);
+
+        // Last movie ke baad unnecessary wait nahi.
+        if (i < bulkMovies.length - 1) {
+          await sleep(BULK_DELAY_MS);
+        }
+      }
+
+      await loadTracking();
+
+      setMessageType(failed === 0 ? "success" : "error");
+      setMessage(
+        `FETCH ALL COMPLETE\n\nEligible Movies: ${totalMovies}\nSkipped Web Series / TV Shows: ${skippedSeriesCount}\nSuccessful: ${succeeded}\nFailed: ${failed}\n\nFailed movies ki list neeche dekho.`
+      );
+    } catch (error) {
+      setMessageType("error");
+      setMessage(
+        error instanceof Error
+          ? error.message
+          : "Bulk fetching start karte waqt error aaya."
+      );
+    } finally {
+      setBulkRunning(false);
+      await loadTracking();
+    }
+  }

@@ -1,7 +1,7 @@
 
 import { NextResponse } from "next/server";
 
-export async function GET(request: Request) {
+async function handleRequest(request: Request) {
   try {
     const apiKey = process.env.TMDB_API_KEY;
 
@@ -12,8 +12,19 @@ export async function GET(request: Request) {
       );
     }
 
-    const { searchParams } = new URL(request.url);
-    const query = searchParams.get("query")?.trim();
+    let query = "";
+
+    const url = new URL(request.url);
+    query = url.searchParams.get("query")?.trim() || "";
+
+    if (!query && request.method === "POST") {
+      try {
+        const body = await request.json();
+        query = String(body?.query || body?.title || "").trim();
+      } catch {
+        query = "";
+      }
+    }
 
     if (!query) {
       return NextResponse.json(
@@ -25,6 +36,7 @@ export async function GET(request: Request) {
     const searchUrl = new URL(
       "https://api.themoviedb.org/3/search/multi"
     );
+
     searchUrl.searchParams.set("api_key", apiKey);
     searchUrl.searchParams.set("query", query);
 
@@ -61,7 +73,7 @@ export async function GET(request: Request) {
     ];
 
     const [detailsRes, creditsRes, providersRes] = await Promise.all(
-      urls.map((url) => fetch(url))
+      urls.map((itemUrl) => fetch(itemUrl))
     );
 
     if (!detailsRes.ok) {
@@ -99,15 +111,12 @@ export async function GET(request: Request) {
             name: code,
           }));
 
-    // India ko priority do, warna pehli available country lo.
     const selectedCountry =
       productionCountries.find(
         (country: { code: string }) => country.code === "IN"
       ) || productionCountries[0];
 
     const countryCode = selectedCountry?.code || "";
-
-    // India ke liye Hindi, baaki countries ke liye English.
     const defaultLanguage = countryCode === "IN" ? "hi" : "en";
 
     return NextResponse.json({
@@ -143,4 +152,12 @@ export async function GET(request: Request) {
       { status: 500 }
     );
   }
+}
+
+export async function GET(request: Request) {
+  return handleRequest(request);
+}
+
+export async function POST(request: Request) {
+  return handleRequest(request);
 }

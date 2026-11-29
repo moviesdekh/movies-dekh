@@ -1,20 +1,17 @@
+
 export const instant = false;
 
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { supabase } from "@/lib/supabase";
+import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import BoxOfficeArticle from "./BoxOfficeArticle";
+import type { Metadata } from "next";
 
 type PlatformLink = {
   name: string;
   label?: string;
   url: string;
-};
-
-type CastMember = {
-  name: string;
-  character?: string;
-  profile_path?: string;
 };
 
 function getYouTubeEmbed(url: string) {
@@ -134,8 +131,6 @@ function InfoItem({
   );
 }
 
-import type { Metadata } from "next";
-
 export async function generateMetadata({
   params,
 }: {
@@ -232,6 +227,36 @@ export default async function MovieDetails({
 
   if (!movie) notFound();
 
+  // DAILY BOX OFFICE TRACKER DATA
+  const { data: dailyBoxOfficeRows, error: dailyBoxOfficeError } =
+    await supabaseAdmin
+      .from("box_office_daily")
+      .select(`
+        id,
+        collection_date,
+        day_number,
+        india_net_daily,
+        india_net_total,
+        india_gross_total,
+        worldwide_gross_total,
+        source_name,
+        source_url,
+        fetched_at
+      `)
+      .eq("movie_id", movie.id)
+      .order("collection_date", { ascending: false })
+      .order("fetched_at", { ascending: false })
+      .limit(10);
+
+  if (dailyBoxOfficeError) {
+    console.error(
+      "Daily Box Office Error:",
+      dailyBoxOfficeError.message
+    );
+  }
+
+  const latestDailyBoxOffice = dailyBoxOfficeRows?.[0] || null;
+
   // BOX OFFICE ARTICLE: Only published article will appear publicly.
   const { data: boxOfficeArticle, error: articleError } = await supabase
     .from("box_office_articles")
@@ -260,16 +285,6 @@ export default async function MovieDetails({
     ? movie.screenshots.filter(
         (url: unknown): url is string =>
           typeof url === "string" && isValidHttpUrl(url)
-      )
-    : [];
-
-  // CAST
-  const castMembers: CastMember[] = Array.isArray(movie.cast_members)
-    ? movie.cast_members.filter(
-        (person: any) =>
-          person &&
-          typeof person.name === "string" &&
-          person.name.trim().length > 0
       )
     : [];
 
@@ -520,68 +535,143 @@ export default async function MovieDetails({
         </div>
       </section>
 
-      {/* BOX OFFICE COLLECTION */}
+      {/* DAILY BOX OFFICE TRACKER */}
       <section className="mx-auto mt-14 max-w-7xl px-4 sm:px-6">
         <SectionTitle
-          eyebrow="Box Office Performance"
-          title="Box Office Collection"
+          eyebrow="Daily Collection Updates"
+          title="Daily Box Office Tracker"
         />
 
-        <div className="rounded-2xl border border-red-900/40 bg-gradient-to-br from-[#190b0b] to-[#0d0d0d] p-5 sm:p-8">
-          <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
-            {[
-              {
-                label: "India Net Collection",
-                value: movie.box_office_india_net,
-              },
-              {
-                label: "India Gross Collection",
-                value: movie.box_office_india_gross,
-              },
-              {
-                label: "Worldwide Collection",
-                value: movie.box_office_worldwide,
-              },
-              {
-                label: "Movie Budget",
-                value: movie.box_office_budget,
-              },
-            ].map((item) => (
-              <div
-                key={item.label}
-                className="rounded-xl border border-white/10 bg-black/40 p-4"
-              >
-                <p className="text-xs leading-5 text-gray-400">
-                  {item.label}
+        {latestDailyBoxOffice ? (
+          <div className="rounded-2xl border border-white/10 bg-gradient-to-br from-[#151515] to-[#090909] p-5 sm:p-8">
+            <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <p className="text-xs font-bold uppercase tracking-widest text-gray-400">
+                  Latest Report
                 </p>
 
-                <p className="mt-3 break-words text-lg font-black text-green-400 sm:text-xl">
-                  {formatCollection(item.value)}
+                <p className="mt-2 text-lg font-black text-white">
+                  {latestDailyBoxOffice.collection_date || "Date unavailable"}
+                  {latestDailyBoxOffice.day_number
+                    ? ` • Day ${latestDailyBoxOffice.day_number}`
+                    : ""}
                 </p>
               </div>
-            ))}
 
-            <div className="col-span-2 rounded-xl border border-red-600/30 bg-red-950/20 p-4 lg:col-span-1">
-              <p className="text-xs text-gray-400">
-                Box Office Verdict
+              <span className="rounded-full border border-green-500/30 bg-green-500/10 px-3 py-2 text-[10px] font-bold uppercase tracking-wider text-green-400">
+                Updated Data
+              </span>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+              {[
+                {
+                  label: "Today's India Net",
+                  value: latestDailyBoxOffice.india_net_daily,
+                },
+                {
+                  label: "India Net Total",
+                  value: latestDailyBoxOffice.india_net_total,
+                },
+                {
+                  label: "India Gross Total",
+                  value: latestDailyBoxOffice.india_gross_total,
+                },
+                {
+                  label: "Worldwide Gross",
+                  value: latestDailyBoxOffice.worldwide_gross_total,
+                },
+              ].map((item) => (
+                <div
+                  key={item.label}
+                  className="rounded-xl border border-white/10 bg-black/40 p-4"
+                >
+                  <p className="text-xs leading-5 text-gray-400">
+                    {item.label}
+                  </p>
+
+                  <p className="mt-3 break-words text-lg font-black text-green-400 sm:text-xl">
+                    {formatCollection(item.value)}
+                  </p>
+                </div>
+              ))}
+            </div>
+
+            {dailyBoxOfficeRows && dailyBoxOfficeRows.length > 1 && (
+              <div className="mt-8">
+                <h3 className="mb-4 text-sm font-black uppercase tracking-wider text-white">
+                  Previous Collection Updates
+                </h3>
+
+                <div className="overflow-x-auto rounded-xl border border-white/10">
+                  <table className="w-full min-w-[600px] text-left text-xs">
+                    <thead className="bg-white/5 text-gray-400">
+                      <tr>
+                        <th className="p-4">Date</th>
+                        <th className="p-4">Day</th>
+                        <th className="p-4">India Net Daily</th>
+                        <th className="p-4">India Net Total</th>
+                        <th className="p-4">Worldwide</th>
+                      </tr>
+                    </thead>
+
+                    <tbody>
+                      {dailyBoxOfficeRows.slice(0, 10).map((row) => (
+                        <tr
+                          key={row.id}
+                          className="border-t border-white/10 text-gray-300"
+                        >
+                          <td className="p-4">
+                            {row.collection_date || "N/A"}
+                          </td>
+
+                          <td className="p-4">
+                            {row.day_number ? `Day ${row.day_number}` : "—"}
+                          </td>
+
+                          <td className="p-4 font-bold text-green-400">
+                            {formatCollection(row.india_net_daily)}
+                          </td>
+
+                          <td className="p-4">
+                            {formatCollection(row.india_net_total)}
+                          </td>
+
+                          <td className="p-4">
+                            {formatCollection(row.worldwide_gross_total)}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+
+            <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-4">
+              <p className="text-[11px] text-gray-500">
+                Source: {latestDailyBoxOffice.source_name || "Box Office Tracker"}
               </p>
 
-              <p className="mt-3 break-words text-lg font-black text-red-400">
-                {movie.box_office_status || "Not Available"}
-              </p>
+              {latestDailyBoxOffice.source_url && (
+                <a
+                  href={latestDailyBoxOffice.source_url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-xs font-bold text-red-400 transition hover:text-red-300"
+                >
+                  View Source ↗
+                </a>
+              )}
             </div>
           </div>
-
-          {!movie.box_office_india_net &&
-            !movie.box_office_india_gross &&
-            !movie.box_office_worldwide &&
-            !movie.box_office_budget &&
-            !movie.box_office_status && (
-              <p className="mt-5 text-center text-xs text-gray-500">
-                Box Office data will be updated soon.
-              </p>
-            )}
-        </div>
+        ) : (
+          <div className="rounded-xl border border-dashed border-white/15 bg-[#111] p-8 text-center">
+            <p className="text-sm text-gray-400">
+              Daily Box Office Updates Not Available Yet.
+            </p>
+          </div>
+        )}
       </section>
 
       {/* BOX OFFICE ARTICLE */}
@@ -591,59 +681,6 @@ export default async function MovieDetails({
           movieTitle={movie.title}
         />
       )}
-
-      {/* CAST AND CREW */}
-      <section className="mx-auto mt-14 max-w-7xl px-4 sm:px-6">
-        <SectionTitle
-          eyebrow="Meet the cast"
-          title="Cast & Actors"
-        />
-
-        {castMembers.length > 0 ? (
-          <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
-            {castMembers.map((person, index) => {
-              const validPhoto =
-                typeof person.profile_path === "string" &&
-                isValidHttpUrl(person.profile_path);
-
-              return (
-                <div
-                  key={`${person.name}-${index}`}
-                  className="group overflow-hidden rounded-xl border border-white/10 bg-[#121212] transition hover:-translate-y-1 hover:border-red-600/60"
-                >
-                  {validPhoto ? (
-                    <img
-                      src={person.profile_path}
-                      alt={person.name}
-                      className="aspect-[3/4] w-full object-cover transition duration-500 group-hover:scale-105"
-                    />
-                  ) : (
-                    <div className="flex aspect-[3/4] items-center justify-center bg-[#202020] text-xs text-gray-500">
-                      PHOTO NOT AVAILABLE
-                    </div>
-                  )}
-
-                  <div className="p-3">
-                    <h3 className="truncate text-sm font-bold text-white">
-                      {person.name}
-                    </h3>
-
-                    <p className="mt-1 truncate text-xs text-gray-500">
-                      {person.character || "Cast"}
-                    </p>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        ) : (
-          <div className="rounded-xl border border-dashed border-white/15 bg-[#111] p-10 text-center">
-            <p className="text-sm text-gray-500">
-              Cast information will be added when available.
-            </p>
-          </div>
-        )}
-      </section>
 
       {/* PRODUCTION DETAILS */}
       {(movie.production_companies || movie.runtime || movie.certification) && (

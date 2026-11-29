@@ -4,6 +4,12 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
+import * as BoxOfficeTrackerModule from "./BoxOfficeTracker";
+
+const BoxOfficeTracker =
+  (BoxOfficeTrackerModule as any).default ||
+  (BoxOfficeTrackerModule as any).BoxOfficeTracker ||
+  (BoxOfficeTrackerModule as any).default?.default;
 
 type Movie = {
   id: number;
@@ -65,6 +71,8 @@ type TMDBDetails = {
   story: string;
   platforms: string[];
 };
+
+type AdminTab = "movie" | "boxoffice" | "article";
 
 const ADMIN_USER_ID = "08a320da-e4f1-4a9a-aef3-ffab8a9b20df";
 
@@ -136,9 +144,10 @@ export default function AdminDashboard() {
   const [fetchingTmdb, setFetchingTmdb] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [message, setMessage] = useState("");
+  const [activeTab, setActiveTab] = useState<AdminTab>("movie");
 
   const inputClass =
-    "w-full rounded-lg border border-zinc-700 bg-black p-3 text-white outline-none focus:border-red-600";
+    "w-full rounded-xl border border-zinc-700/80 bg-[#090909] p-3.5 text-white outline-none transition placeholder:text-zinc-600 focus:border-red-500 focus:ring-2 focus:ring-red-600/15";
 
   async function loadMovies() {
     setMessage("");
@@ -282,6 +291,7 @@ export default function AdminDashboard() {
 
   async function editMovie(movie: Movie) {
     setEditingId(movie.id);
+    setActiveTab("movie");
     setMessage("Loading movie and article...");
 
     setForm({
@@ -353,6 +363,7 @@ export default function AdminDashboard() {
     setEditingId(null);
     setForm(emptyForm);
     setArticleForm(emptyArticle);
+    setActiveTab("movie");
     setMessage("Edit cancelled.");
   }
 
@@ -360,6 +371,7 @@ export default function AdminDashboard() {
     e.preventDefault();
 
     if (!form.title.trim()) {
+      setActiveTab("movie");
       setMessage("Movie title zaroor bharna hai.");
       return;
     }
@@ -376,6 +388,7 @@ export default function AdminDashboard() {
         !articleForm.article_content_hi.trim() ||
         !articleForm.article_content_en.trim()
       ) {
+        setActiveTab("article");
         setMessage(
           "Article likhna shuru kiya hai to Hindi aur English ke chaaron fields bharna zaroori hai."
         );
@@ -513,6 +526,7 @@ export default function AdminDashboard() {
       setEditingId(null);
       setForm(emptyForm);
       setArticleForm(emptyArticle);
+      setActiveTab("movie");
 
       await loadMovies();
     } catch (error) {
@@ -560,7 +574,8 @@ export default function AdminDashboard() {
 
   const filteredMovies = movies.filter((movie) => {
     const search = movieSearch.trim().toLowerCase();
-    if (!search) return true;
+
+    if (!search) return false;
 
     return (
       movie.title?.toLowerCase().includes(search) ||
@@ -576,64 +591,18 @@ export default function AdminDashboard() {
     );
   });
 
-  const boxOfficeReport = movies.reduce(
-    (report, movie) => {
-      report.indiaNet += Number(movie.box_office_india_net) || 0;
-      report.indiaGross += Number(movie.box_office_india_gross) || 0;
-      report.worldwide += Number(movie.box_office_worldwide) || 0;
-      report.budget += Number(movie.box_office_budget) || 0;
-
-      if (movie.box_office_india_net != null) report.indiaNetCount++;
-      if (movie.box_office_india_gross != null) report.indiaGrossCount++;
-      if (movie.box_office_worldwide != null) report.worldwideCount++;
-      if (movie.box_office_budget != null) report.budgetCount++;
-
-      const verdict = (movie.box_office_status || "").toLowerCase();
-
-      if (verdict.includes("blockbuster")) report.blockbuster++;
-      else if (verdict.includes("super hit")) report.superHit++;
-      else if (verdict === "hit") report.hit++;
-      else if (verdict === "flop") report.flop++;
-      else if (verdict === "disaster") report.disaster++;
-      else if (verdict === "average") report.average++;
-      else if (verdict.includes("below average")) report.belowAverage++;
-
-      return report;
-    },
-    {
-      indiaNet: 0,
-      indiaGross: 0,
-      worldwide: 0,
-      budget: 0,
-      indiaNetCount: 0,
-      indiaGrossCount: 0,
-      worldwideCount: 0,
-      budgetCount: 0,
-      blockbuster: 0,
-      superHit: 0,
-      hit: 0,
-      flop: 0,
-      disaster: 0,
-      average: 0,
-      belowAverage: 0,
-    }
-  );
-
-  const missingBoxOfficeData =
-    movies.length - boxOfficeReport.worldwideCount;
-
-  function formatCrore(value: number) {
-    return "₹" + value.toLocaleString("en-IN", {
-      maximumFractionDigits: 2,
-    }) + " Cr";
-  }
-
   const selectedGenres = form.genre
     .split(",").map((item) => item.trim()).filter(Boolean);
 
   const availableGenres = Array.from(
     new Set([...genreOptions, ...selectedGenres])
   );
+
+  const tabs = [
+    { id: "movie" as AdminTab, number: "01", title: "MOVIE DETAILS", subtitle: "Basic information" },
+    { id: "boxoffice" as AdminTab, number: "02", title: "BOX OFFICE", subtitle: "Financial report" },
+    { id: "article" as AdminTab, number: "03", title: "ARTICLE", subtitle: "Hindi & English" },
+  ];
 
   if (loading) {
     return (
@@ -654,7 +623,7 @@ export default function AdminDashboard() {
 
           <button
             onClick={logout}
-            className="rounded-lg bg-red-600 px-5 py-2"
+            className="rounded-xl border border-red-600/40 bg-red-600/10 px-5 py-2.5 text-sm font-bold text-red-400 transition hover:bg-red-600 hover:text-white"
           >
             Logout
           </button>
@@ -665,351 +634,472 @@ export default function AdminDashboard() {
           Manage movies, articles and box office reports.
         </p>
 
-        {/* FINANCIAL ANALYTICS */}
-        <section className="mb-8 rounded-xl border border-red-900/60 bg-[#160c0c] p-6">
-          <p className="mb-2 text-xs font-bold uppercase tracking-widest text-red-500">
-            Financial Analytics
-          </p>
-
-          <h3 className="mb-2 text-2xl font-black">
-            BOX OFFICE <span className="text-red-600">REPORT</span>
-          </h3>
-
-          <p className="mb-6 text-sm text-zinc-400">
-            All movies ka combined Box Office performance.
-          </p>
-
-          <div className="grid gap-4 sm:grid-cols-2">
-            {[
-              ["India Net Collection", boxOfficeReport.indiaNet, boxOfficeReport.indiaNetCount],
-              ["India Gross Collection", boxOfficeReport.indiaGross, boxOfficeReport.indiaGrossCount],
-              ["Worldwide Collection", boxOfficeReport.worldwide, boxOfficeReport.worldwideCount],
-              ["Total Movie Budget", boxOfficeReport.budget, boxOfficeReport.budgetCount],
-            ].map(([label, value, count]) => (
-              <div key={String(label)} className="rounded-xl border border-zinc-800 bg-black p-5">
-                <p className="text-sm text-zinc-400">{label}</p>
-                <h4 className="mt-2 text-2xl font-black text-green-400">
-                  {formatCrore(Number(value))}
-                </h4>
-                <p className="mt-2 text-xs text-zinc-500">
-                  Data: {count} movies
-                </p>
-              </div>
-            ))}
-
-            <div className="rounded-xl border border-red-900/50 bg-black p-5 sm:col-span-2">
-              <p className="text-sm text-zinc-400">
-                Worldwide Collection − Budget
+        {/* BULK MOVIE UPLOAD */}
+        <section className="mb-8 overflow-hidden rounded-2xl border border-red-700/40 bg-gradient-to-r from-[#250909] to-[#111111] p-5 sm:p-6">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <p className="mb-2 text-xs font-bold uppercase tracking-widest text-red-500">
+                Admin Tools
               </p>
-              <h4 className="mt-2 text-3xl font-black text-yellow-400">
-                {formatCrore(boxOfficeReport.worldwide - boxOfficeReport.budget)}
-              </h4>
-              <p className="mt-2 text-xs text-zinc-500">
-                Ye actual profit/loss nahi hai. Sirf collection aur budget ka difference hai.
+
+              <h3 className="text-xl font-black sm:text-2xl">
+                BULK MOVIE <span className="text-red-600">UPLOAD</span>
+              </h3>
+
+              <p className="mt-2 text-sm text-zinc-400">
+                Ek saath multiple movies add aur manage karo.
               </p>
-            </div>
-          </div>
-
-          <div className="mt-6 rounded-xl border border-zinc-800 bg-black p-5">
-            <h4 className="mb-4 text-lg font-bold">Movie Verdict Report</h4>
-
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-              {[
-                ["Blockbuster", boxOfficeReport.blockbuster],
-                ["Super Hit", boxOfficeReport.superHit],
-                ["Hit", boxOfficeReport.hit],
-                ["Average", boxOfficeReport.average],
-                ["Below Average", boxOfficeReport.belowAverage],
-                ["Flop", boxOfficeReport.flop],
-                ["Disaster", boxOfficeReport.disaster],
-                ["Missing Data", missingBoxOfficeData],
-              ].map(([label, count]) => (
-                <div key={String(label)} className="rounded-lg bg-zinc-900 p-4">
-                  <p className="text-xs text-zinc-400">{label}</p>
-                  <p className="mt-2 text-2xl font-black">{count}</p>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          <p className="mt-4 text-xs text-zinc-500">
-            Total Movies: {movies.length} · Report manually saved figures se update hoti hai.
-          </p>
-        </section>
-
-        {/* MOVIE + ARTICLE FORM */}
-        <section className="mb-8 rounded-xl border border-zinc-800 bg-[#171717] p-6">
-          <h3 className="mb-2 text-2xl font-bold">
-            {editingId !== null ? "Edit Movie & Article" : "Add New Movie"}
-          </h3>
-
-          <p className="mb-6 text-sm text-zinc-400">
-            Movie details, Box Office report aur Hindi-English article yahin add karo.
-          </p>
-
-          <form onSubmit={saveMovie} className="grid gap-4 md:grid-cols-2">
-
-            <div className="md:col-span-2">
-              <label className="mb-2 block text-sm font-semibold">Movie Title</label>
-              <input
-                name="title"
-                value={form.title}
-                onChange={updateField}
-                placeholder="Movie Title (Example: Jawan)"
-                required
-                className={inputClass}
-              />
             </div>
 
             <button
               type="button"
-              onClick={fetchTmdbDetails}
-              disabled={fetchingTmdb || !form.title.trim()}
-              className="rounded-lg border border-red-600 bg-red-600/10 p-3 font-bold text-red-400 hover:bg-red-600 hover:text-white disabled:opacity-50 md:col-span-2"
+              onClick={() => router.push("/admin/bulk")}
+              className="shrink-0 rounded-xl bg-red-600 px-6 py-3 text-sm font-black text-white transition hover:bg-red-700"
             >
-              {fetchingTmdb ? "FETCHING DETAILS..." : "✦ AUTO FETCH FROM TMDB"}
+              OPEN BULK UPLOAD →
             </button>
+          </div>
+        </section>
 
-            <p className="text-xs text-zinc-400 md:col-span-2">
-              Title enter karo, TMDB se details lao aur check karke save karo.
-            </p>
+        {/* MODERN MOVIE MANAGEMENT */}
+        <section className="mb-8 overflow-hidden rounded-2xl border border-zinc-800 bg-[#131313] shadow-2xl shadow-black/30">
 
-            <input name="slug" value={form.slug} onChange={updateField} placeholder="Movie Slug" required className={inputClass} />
-            <input name="year" value={form.year} onChange={updateField} placeholder="Release Year" className={inputClass} />
-            <input name="category" value={form.category} onChange={updateField} placeholder="Category (Hollywood / Bollywood)" className={inputClass} />
-            <input name="poster" value={form.poster} onChange={updateField} placeholder="Poster Image URL" className={inputClass} />
-            <input name="rating" value={form.rating} onChange={updateField} placeholder="TMDB Rating" className={inputClass} />
+          {/* SECTION HEADER */}
+          <div className="border-b border-zinc-800 bg-gradient-to-r from-[#1d1010] via-[#171313] to-[#131313] p-5 sm:p-7">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <p className="mb-2 text-[11px] font-black uppercase tracking-[3px] text-red-500">
+                  Content Management
+                </p>
 
-            {/* GENRES */}
-            <div className="rounded-xl border border-zinc-700 bg-black p-4 md:col-span-2">
-              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                <label className="font-bold">Select Movie Categories / Genres</label>
-                <span className="rounded-full bg-red-600/20 px-3 py-1 text-xs text-red-400">
-                  {selectedGenres.length} Selected
+                <h3 className="text-2xl font-black sm:text-3xl">
+                  {editingId !== null ? "EDIT MOVIE" : "ADD NEW"}{" "}
+                  <span className="text-red-600">
+                    {editingId !== null ? "& CONTENT" : "MOVIE"}
+                  </span>
+                </h3>
+
+                <p className="mt-2 text-sm text-zinc-400">
+                  Movie details, financial report aur article ek hi jagah manage karo.
+                </p>
+              </div>
+
+              {editingId !== null && (
+                <span className="rounded-full border border-blue-500/30 bg-blue-500/10 px-4 py-2 text-xs font-bold text-blue-400">
+                  EDITING MODE
                 </span>
-              </div>
+              )}
+            </div>
+          </div>
 
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3">
-                {availableGenres.map((genre) => (
-                  <label
-                    key={genre}
-                    className={`flex cursor-pointer items-center gap-3 rounded-lg border p-3 text-sm ${
-                      selectedGenres.includes(genre)
-                        ? "border-red-600 bg-red-950/40 text-white"
-                        : "border-zinc-800 bg-[#171717] text-zinc-300"
-                    }`}
-                  >
+          <form onSubmit={saveMovie}>
+
+            {/* MODERN TABS */}
+            <div className="grid grid-cols-3 border-b border-zinc-800 bg-[#0d0d0d]">
+              {tabs.map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setActiveTab(tab.id)}
+                  className={`relative flex min-w-0 flex-col items-center justify-center gap-1 px-2 py-5 text-center transition sm:flex-row sm:gap-3 sm:py-6 ${
+                    activeTab === tab.id
+                      ? "bg-red-950/20 text-white"
+                      : "text-zinc-500 hover:bg-white/[0.03] hover:text-zinc-300"
+                  }`}
+                >
+                  <span className={`text-xs font-black sm:text-sm ${
+                    activeTab === tab.id ? "text-red-500" : "text-zinc-600"
+                  }`}>
+                    {tab.number}
+                  </span>
+
+                  <span className="min-w-0">
+                    <span className="block text-[10px] font-black tracking-wide sm:text-xs">
+                      {tab.title}
+                    </span>
+                    <span className="mt-1 hidden text-[10px] text-zinc-500 sm:block">
+                      {tab.subtitle}
+                    </span>
+                  </span>
+
+                  {activeTab === tab.id && (
+                    <span className="absolute bottom-0 left-0 h-[3px] w-full bg-red-600 shadow-[0_0_12px_rgba(220,38,38,0.5)]" />
+                  )}
+                </button>
+              ))}
+            </div>
+
+            {/* TAB CONTENT */}
+            <div className="p-5 sm:p-7">
+
+              {/* MOVIE DETAILS TAB */}
+              {activeTab === "movie" && (
+                <div className="space-y-5">
+                  <div className="mb-6">
+                    <p className="text-xs font-bold uppercase tracking-widest text-red-500">
+                      Step 01
+                    </p>
+                    <h4 className="mt-1 text-xl font-bold">Movie Information</h4>
+                    <p className="mt-1 text-sm text-zinc-500">
+                      Movie ka title enter karo aur TMDB se details fetch kar sakte ho.
+                    </p>
+                  </div>
+
+                  <div>
+                    <label className="mb-2 block text-sm font-semibold">Movie Title *</label>
                     <input
-                      type="checkbox"
-                      checked={selectedGenres.includes(genre)}
-                      onChange={(e) => toggleGenre(genre, e.target.checked)}
-                      className="h-4 w-4 accent-red-600"
-                    />
-                    {genre}
-                  </label>
-                ))}
-              </div>
-
-              <p className="mt-4 text-sm text-red-400">
-                {selectedGenres.join(", ") || "No genre selected"}
-              </p>
-            </div>
-
-            <input name="director" value={form.director} onChange={updateField} placeholder="Director" className={inputClass} />
-            <input name="language" value={form.language} onChange={updateField} placeholder="Original Language Code (e.g. hi)" className={inputClass} />
-
-            <div>
-              <label className="mb-2 block text-sm font-semibold">Production Country Code</label>
-              <input
-                name="production_country"
-                value={form.production_country}
-                onChange={updateField}
-                placeholder="IN, US, KR"
-                className={inputClass}
-              />
-              <p className="mt-2 text-xs text-zinc-400">
-                Website language: {form.production_country.trim().toUpperCase() === "IN" ? "Hindi" : form.production_country.trim() ? "English" : "Select country"}
-              </p>
-            </div>
-
-            <input name="quality" value={form.quality} onChange={updateField} placeholder="Quality (1080p / 720p)" className={inputClass} />
-
-            <textarea name="story" value={form.story} onChange={updateField} placeholder="Movie Story" rows={4} className={`${inputClass} md:col-span-2`} />
-
-            <div className="md:col-span-2">
-              <label className="mb-2 block text-sm font-semibold">Movie Screenshots (One URL per line)</label>
-              <textarea name="screenshots" value={form.screenshots} onChange={updateField} placeholder={"Screenshot URL 1\nScreenshot URL 2"} rows={4} className={inputClass} />
-            </div>
-
-            <div className="md:col-span-2">
-              <label className="mb-2 block text-sm font-semibold">YouTube Trailer URL</label>
-              <input name="trailer_url" value={form.trailer_url} onChange={updateField} placeholder="YouTube Trailer URL" className={inputClass} />
-            </div>
-
-            <div className="md:col-span-2">
-              <label className="mb-2 block text-sm font-semibold">Official Viewing URL</label>
-              <input name="viewing_url" value={form.viewing_url} onChange={updateField} placeholder="Official OTT / content URL" className={inputClass} />
-            </div>
-
-            <div className="md:col-span-2">
-              <label className="mb-2 block text-sm font-semibold">OTT Platforms (comma separated)</label>
-              <input name="platforms" value={form.platforms} onChange={updateField} placeholder="Netflix, Prime Video, JioHotstar, ZEE5, SonyLIV" className={inputClass} />
-            </div>
-
-            {/* MANUAL BOX OFFICE */}
-            <div className="mt-4 rounded-xl border border-red-900/50 bg-[#100b0c] p-5 md:col-span-2">
-              <p className="mb-2 text-xs font-bold uppercase tracking-[3px] text-red-500">
-                Manual Financial Report
-              </p>
-              <h3 className="text-xl font-black uppercase">
-                Box Office <span className="text-red-600">Collection</span>
-              </h3>
-              <p className="mt-2 text-xs text-zinc-500">
-                Figures Crores (Cr) mein khud enter karo.
-              </p>
-
-              <div className="mt-5 grid gap-4 sm:grid-cols-2">
-                {[
-                  ["India Net Collection (₹ Cr)", "box_office_india_net", "Example: 100"],
-                  ["India Gross Collection (₹ Cr)", "box_office_india_gross", "Example: 120"],
-                  ["Worldwide Collection (₹ Cr)", "box_office_worldwide", "Example: 250"],
-                  ["Movie Budget (₹ Cr)", "box_office_budget", "Example: 80"],
-                ].map(([label, name, placeholder]) => (
-                  <div key={name}>
-                    <label className="mb-2 block text-sm font-semibold">{label}</label>
-                    <input
-                      type="number"
-                      min="0"
-                      step="0.01"
-                      name={name}
-                      value={form[name as keyof typeof form]}
+                      name="title"
+                      value={form.title}
                       onChange={updateField}
-                      placeholder={placeholder}
+                      placeholder="Movie Title (Example: Jawan)"
+                      required
                       className={inputClass}
                     />
                   </div>
-                ))}
 
-                <div className="sm:col-span-2">
-                  <label className="mb-2 block text-sm font-semibold">Box Office Verdict</label>
-                  <select name="box_office_status" value={form.box_office_status} onChange={updateField} className={inputClass}>
-                    <option value="">Select Verdict</option>
-                    <option value="Blockbuster">Blockbuster</option>
-                    <option value="Super Hit">Super Hit</option>
-                    <option value="Hit">Hit</option>
-                    <option value="Average">Average</option>
-                    <option value="Below Average">Below Average</option>
-                    <option value="Flop">Flop</option>
-                    <option value="Disaster">Disaster</option>
-                    <option value="Not Available">Not Available</option>
-                  </select>
-                </div>
-              </div>
-            </div>
-
-            {/* ARTICLE WRITING */}
-            <div className="mt-4 rounded-xl border border-purple-900/60 bg-[#100b17] p-5 md:col-span-2">
-              <p className="mb-2 text-xs font-bold uppercase tracking-widest text-purple-400">
-                Manual Article Writing
-              </p>
-              <h3 className="mb-2 text-xl font-black">
-                BOX OFFICE <span className="text-purple-400">ARTICLE</span>
-              </h3>
-              <p className="mb-5 text-sm text-zinc-400">
-                Hindi aur English mein apni report aur article khud likho. Article optional hai.
-              </p>
-
-              <div className="grid gap-5">
-                <div>
-                  <label className="mb-2 block font-semibold text-orange-300">Hindi Headline</label>
-                  <input
-                    value={articleForm.headline_hi}
-                    onChange={(e) => setArticleForm((p) => ({ ...p, headline_hi: e.target.value }))}
-                    placeholder="Hindi headline"
-                    className={inputClass}
-                  />
-                </div>
-
-                <div>
-                  <label className="mb-2 block font-semibold text-blue-300">English Headline</label>
-                  <input
-                    value={articleForm.headline_en}
-                    onChange={(e) => setArticleForm((p) => ({ ...p, headline_en: e.target.value }))}
-                    placeholder="English headline"
-                    className={inputClass}
-                  />
-                </div>
-
-                <div>
-                  <label className="mb-2 block font-semibold text-orange-300">Hindi Article Content</label>
-                  <textarea
-                    rows={12}
-                    value={articleForm.article_content_hi}
-                    onChange={(e) => setArticleForm((p) => ({ ...p, article_content_hi: e.target.value }))}
-                    placeholder="Yahan poora Hindi Box Office article likho..."
-                    className={inputClass}
-                  />
-                </div>
-
-                <div>
-                  <label className="mb-2 block font-semibold text-blue-300">English Article Content</label>
-                  <textarea
-                    rows={12}
-                    value={articleForm.article_content_en}
-                    onChange={(e) => setArticleForm((p) => ({ ...p, article_content_en: e.target.value }))}
-                    placeholder="Write your complete English Box Office article here..."
-                    className={inputClass}
-                  />
-                </div>
-
-                <div>
-                  <label className="mb-2 block font-semibold">Article Status</label>
-                  <select
-                    value={articleForm.status}
-                    onChange={(e) => setArticleForm((p) => ({ ...p, status: e.target.value }))}
-                    className={inputClass}
+                  <button
+                    type="button"
+                    onClick={fetchTmdbDetails}
+                    disabled={fetchingTmdb || !form.title.trim()}
+                    className="w-full rounded-xl border border-red-600/50 bg-red-600/10 p-3.5 font-bold text-red-400 transition hover:bg-red-600 hover:text-white disabled:opacity-50"
                   >
-                    <option value="DRAFT">DRAFT</option>
-                    <option value="PUBLISHED">PUBLISHED</option>
-                  </select>
+                    {fetchingTmdb ? "FETCHING DETAILS..." : "✦ AUTO FETCH FROM TMDB"}
+                  </button>
+
+                  <p className="text-xs text-zinc-500">
+                    Title enter karo, TMDB se details lao aur check karke save karo.
+                  </p>
+
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <div>
+                      <label className="mb-2 block text-sm font-semibold">Movie Slug</label>
+                      <input name="slug" value={form.slug} onChange={updateField} placeholder="Movie Slug" required className={inputClass} />
+                    </div>
+
+                    <div>
+                      <label className="mb-2 block text-sm font-semibold">Release Year</label>
+                      <input name="year" value={form.year} onChange={updateField} placeholder="Release Year" className={inputClass} />
+                    </div>
+
+                    <div>
+                      <label className="mb-2 block text-sm font-semibold">Category</label>
+                      <input name="category" value={form.category} onChange={updateField} placeholder="Hollywood / Bollywood" className={inputClass} />
+                    </div>
+
+                    <div>
+                      <label className="mb-2 block text-sm font-semibold">TMDB Rating</label>
+                      <input name="rating" value={form.rating} onChange={updateField} placeholder="TMDB Rating" className={inputClass} />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="mb-2 block text-sm font-semibold">Poster Image URL</label>
+                    <input name="poster" value={form.poster} onChange={updateField} placeholder="Poster Image URL" className={inputClass} />
+                  </div>
+
+                  {/* GENRES */}
+                  <div className="rounded-2xl border border-zinc-800 bg-[#0b0b0b] p-4 sm:p-5">
+                    <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <h4 className="font-bold">Categories / Genres</h4>
+                        <p className="mt-1 text-xs text-zinc-500">Movie ke genres select karo.</p>
+                      </div>
+
+                      <span className="rounded-full border border-red-600/30 bg-red-600/10 px-3 py-1.5 text-xs font-bold text-red-400">
+                        {selectedGenres.length} Selected
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 md:grid-cols-3">
+                      {availableGenres.map((genre) => (
+                        <label
+                          key={genre}
+                          className={`flex cursor-pointer items-center gap-3 rounded-xl border p-3 text-sm transition ${
+                            selectedGenres.includes(genre)
+                              ? "border-red-600/60 bg-red-950/40 text-white"
+                              : "border-zinc-800 bg-[#151515] text-zinc-400 hover:border-zinc-600"
+                          }`}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={selectedGenres.includes(genre)}
+                            onChange={(e) => toggleGenre(genre, e.target.checked)}
+                            className="h-4 w-4 accent-red-600"
+                          />
+                          {genre}
+                        </label>
+                      ))}
+                    </div>
+
+                    <p className="mt-4 text-sm text-red-400">
+                      {selectedGenres.join(", ") || "No genre selected"}
+                    </p>
+                  </div>
+
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <div>
+                      <label className="mb-2 block text-sm font-semibold">Director</label>
+                      <input name="director" value={form.director} onChange={updateField} placeholder="Director" className={inputClass} />
+                    </div>
+
+                    <div>
+                      <label className="mb-2 block text-sm font-semibold">Original Language Code</label>
+                      <input name="language" value={form.language} onChange={updateField} placeholder="Example: hi" className={inputClass} />
+                    </div>
+
+                    <div>
+                      <label className="mb-2 block text-sm font-semibold">Production Country Code</label>
+                      <input
+                        name="production_country"
+                        value={form.production_country}
+                        onChange={updateField}
+                        placeholder="IN, US, KR"
+                        className={inputClass}
+                      />
+                      <p className="mt-2 text-xs text-zinc-500">
+                        Website language: {form.production_country.trim().toUpperCase() === "IN" ? "Hindi" : form.production_country.trim() ? "English" : "Select country"}
+                      </p>
+                    </div>
+
+                    <div>
+                      <label className="mb-2 block text-sm font-semibold">Quality</label>
+                      <input name="quality" value={form.quality} onChange={updateField} placeholder="1080p / 720p" className={inputClass} />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="mb-2 block text-sm font-semibold">Movie Story</label>
+                    <textarea name="story" value={form.story} onChange={updateField} placeholder="Movie Story" rows={5} className={inputClass} />
+                  </div>
+
+                  <div>
+                    <label className="mb-2 block text-sm font-semibold">Movie Screenshots (One URL per line)</label>
+                    <textarea name="screenshots" value={form.screenshots} onChange={updateField} placeholder={"Screenshot URL 1\nScreenshot URL 2"} rows={4} className={inputClass} />
+                  </div>
+
+                  <div>
+                    <label className="mb-2 block text-sm font-semibold">YouTube Trailer URL</label>
+                    <input name="trailer_url" value={form.trailer_url} onChange={updateField} placeholder="YouTube Trailer URL" className={inputClass} />
+                  </div>
+
+                  <div>
+                    <label className="mb-2 block text-sm font-semibold">Official Viewing URL</label>
+                    <input name="viewing_url" value={form.viewing_url} onChange={updateField} placeholder="Official OTT / content URL" className={inputClass} />
+                  </div>
+
+                  <div>
+                    <label className="mb-2 block text-sm font-semibold">OTT Platforms (comma separated)</label>
+                    <input name="platforms" value={form.platforms} onChange={updateField} placeholder="Netflix, Prime Video, JioHotstar, ZEE5, SonyLIV" className={inputClass} />
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab("boxoffice")}
+                    className="w-full rounded-xl bg-zinc-800 p-3.5 font-bold text-white transition hover:bg-zinc-700"
+                  >
+                    NEXT: BOX OFFICE REPORT →
+                  </button>
                 </div>
+              )}
+
+              {/* BOX OFFICE TAB */}
+              {activeTab === "boxoffice" && (
+                <div className="space-y-5">
+                  <div className="mb-6">
+                    <p className="text-xs font-bold uppercase tracking-widest text-red-500">
+                      Step 02
+                    </p>
+                    <h4 className="mt-1 text-xl font-bold">Box Office Collection</h4>
+                    <p className="mt-1 text-sm text-zinc-500">
+                      Financial figures manually enter karo. Amount ₹ Crores (Cr) mein rakho.
+                    </p>
+                  </div>
+
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    {[
+                      ["India Net Collection (₹ Cr)", "box_office_india_net", "Example: 100"],
+                      ["India Gross Collection (₹ Cr)", "box_office_india_gross", "Example: 120"],
+                      ["Worldwide Collection (₹ Cr)", "box_office_worldwide", "Example: 250"],
+                      ["Movie Budget (₹ Cr)", "box_office_budget", "Example: 80"],
+                    ].map(([label, name, placeholder]) => (
+                      <div key={name} className="rounded-xl border border-zinc-800 bg-[#0c0c0c] p-4">
+                        <label className="mb-2 block text-sm font-semibold">{label}</label>
+                        <input
+                          type="number"
+                          min="0"
+                          step="0.01"
+                          name={name}
+                          value={form[name as keyof typeof form]}
+                          onChange={updateField}
+                          placeholder={placeholder}
+                          className={inputClass}
+                        />
+                      </div>
+                    ))}
+                  </div>
+
+                  <div className="rounded-xl border border-zinc-800 bg-[#0c0c0c] p-4">
+                    <label className="mb-2 block text-sm font-semibold">Box Office Verdict</label>
+                    <select
+                      name="box_office_status"
+                      value={form.box_office_status}
+                      onChange={updateField}
+                      className={inputClass}
+                    >
+                      <option value="">Select Verdict</option>
+                      <option value="Blockbuster">Blockbuster</option>
+                      <option value="Super Hit">Super Hit</option>
+                      <option value="Hit">Hit</option>
+                      <option value="Average">Average</option>
+                      <option value="Below Average">Below Average</option>
+                      <option value="Flop">Flop</option>
+                      <option value="Disaster">Disaster</option>
+                      <option value="Not Available">Not Available</option>
+                    </select>
+                  </div>
+
+                  <div className="flex flex-col gap-3 sm:flex-row">
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab("movie")}
+                      className="w-full rounded-xl border border-zinc-700 bg-zinc-800 p-3.5 font-bold transition hover:bg-zinc-700"
+                    >
+                      ← BACK TO MOVIE
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab("article")}
+                      className="w-full rounded-xl bg-zinc-800 p-3.5 font-bold transition hover:bg-zinc-700"
+                    >
+                      NEXT: ARTICLE →
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {/* ARTICLE TAB */}
+              {activeTab === "article" && (
+                <div className="space-y-5">
+                  <div className="mb-6">
+                    <p className="text-xs font-bold uppercase tracking-widest text-purple-400">
+                      Step 03
+                    </p>
+                    <h4 className="mt-1 text-xl font-bold">Box Office Article</h4>
+                    <p className="mt-1 text-sm text-zinc-500">
+                      Hindi aur English mein apni report khud likho. Article optional hai.
+                    </p>
+                  </div>
+
+                  <div className="rounded-xl border border-orange-900/40 bg-[#100b0c] p-4 sm:p-5">
+                    <label className="mb-2 block font-bold text-orange-300">Hindi Headline</label>
+                    <input
+                      value={articleForm.headline_hi}
+                      onChange={(e) => setArticleForm((p) => ({ ...p, headline_hi: e.target.value }))}
+                      placeholder="Hindi headline"
+                      className={inputClass}
+                    />
+                  </div>
+
+                  <div className="rounded-xl border border-blue-900/40 bg-[#0b0d12] p-4 sm:p-5">
+                    <label className="mb-2 block font-bold text-blue-300">English Headline</label>
+                    <input
+                      value={articleForm.headline_en}
+                      onChange={(e) => setArticleForm((p) => ({ ...p, headline_en: e.target.value }))}
+                      placeholder="English headline"
+                      className={inputClass}
+                    />
+                  </div>
+
+                  <div className="rounded-xl border border-orange-900/40 bg-[#100b0c] p-4 sm:p-5">
+                    <label className="mb-2 block font-bold text-orange-300">Hindi Article Content</label>
+                    <textarea
+                      rows={12}
+                      value={articleForm.article_content_hi}
+                      onChange={(e) => setArticleForm((p) => ({ ...p, article_content_hi: e.target.value }))}
+                      placeholder="Yahan poora Hindi Box Office article likho..."
+                      className={inputClass}
+                    />
+                  </div>
+
+                  <div className="rounded-xl border border-blue-900/40 bg-[#0b0d12] p-4 sm:p-5">
+                    <label className="mb-2 block font-bold text-blue-300">English Article Content</label>
+                    <textarea
+                      rows={12}
+                      value={articleForm.article_content_en}
+                      onChange={(e) => setArticleForm((p) => ({ ...p, article_content_en: e.target.value }))}
+                      placeholder="Write your complete English Box Office article here..."
+                      className={inputClass}
+                    />
+                  </div>
+
+                  <div>
+                    <label className="mb-2 block text-sm font-semibold">Article Status</label>
+                    <select
+                      value={articleForm.status}
+                      onChange={(e) => setArticleForm((p) => ({ ...p, status: e.target.value }))}
+                      className={inputClass}
+                    >
+                      <option value="DRAFT">DRAFT</option>
+                      <option value="PUBLISHED">PUBLISHED</option>
+                    </select>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab("boxoffice")}
+                    className="w-full rounded-xl border border-zinc-700 bg-zinc-800 p-3.5 font-bold transition hover:bg-zinc-700"
+                  >
+                    ← BACK TO BOX OFFICE
+                  </button>
+                </div>
+              )}
+
+              {/* SAVE BUTTON */}
+              <div className="mt-8 border-t border-zinc-800 pt-6">
+                <button
+                  type="submit"
+                  disabled={saving || fetchingTmdb}
+                  className="w-full rounded-xl bg-gradient-to-r from-red-700 to-red-600 p-4 font-black tracking-wide text-white shadow-lg shadow-red-950/30 transition hover:from-red-600 hover:to-red-500 disabled:opacity-50"
+                >
+                  {saving
+                    ? "SAVING MOVIE & ARTICLE..."
+                    : editingId !== null
+                      ? "UPDATE MOVIE & ARTICLE"
+                      : "SAVE MOVIE & ARTICLE"}
+                </button>
+
+                {editingId !== null && (
+                  <button
+                    type="button"
+                    onClick={cancelEdit}
+                    className="mt-3 w-full rounded-xl border border-zinc-700 bg-zinc-800 p-3.5 font-bold text-zinc-300 transition hover:bg-zinc-700"
+                  >
+                    CANCEL EDIT
+                  </button>
+                )}
+
+                <p className="mt-3 text-center text-xs text-zinc-600">
+                  Movie details, box office figures aur article ek saath save honge.
+                </p>
               </div>
             </div>
-
-            <button
-              type="submit"
-              disabled={saving || fetchingTmdb}
-              className="rounded-lg bg-red-600 p-4 font-bold hover:bg-red-700 disabled:opacity-50 md:col-span-2"
-            >
-              {saving
-                ? "SAVING MOVIE & ARTICLE..."
-                : editingId !== null
-                  ? "UPDATE MOVIE & ARTICLE"
-                  : "ADD MOVIE & ARTICLE"}
-            </button>
-
-            {editingId !== null && (
-              <button
-                type="button"
-                onClick={cancelEdit}
-                className="rounded-lg bg-zinc-700 p-3 font-bold hover:bg-zinc-600 md:col-span-2"
-              >
-                CANCEL EDIT
-              </button>
-            )}
           </form>
 
           {message && (
-            <p className="mt-4 whitespace-pre-wrap break-words text-sm text-red-400">
+            <p className="mx-5 mb-5 whitespace-pre-wrap break-words rounded-xl border border-red-900/30 bg-red-950/20 p-4 text-sm text-red-400 sm:mx-7">
               {message}
             </p>
           )}
         </section>
 
+        {/* DAILY BOX OFFICE TRACKER */}
+        <BoxOfficeTracker movies={movies} />
+
         {/* ALL MOVIES */}
-        <section className="rounded-xl border border-zinc-800 bg-[#171717] p-6">
+        <section className="rounded-2xl border border-zinc-800 bg-[#131313] p-5 sm:p-6">
           <h3 className="mb-4 text-xl font-bold">
-            All Movies ({filteredMovies.length} / {movies.length})
+            All Movies ({movies.length} Total)
           </h3>
 
           <div className="mb-5 flex gap-2">
@@ -1018,30 +1108,34 @@ export default function AdminDashboard() {
               value={movieSearch}
               onChange={(e) => setMovieSearch(e.target.value)}
               placeholder="Search movie name, year, genre, director..."
-              className="w-full rounded-lg border border-zinc-700 bg-black p-4 text-white outline-none focus:border-red-600"
+              className="w-full rounded-xl border border-zinc-700 bg-black p-4 text-white outline-none focus:border-red-600"
             />
 
             {movieSearch && (
               <button
                 type="button"
                 onClick={() => setMovieSearch("")}
-                className="rounded-lg bg-red-600 px-4 font-bold"
+                className="rounded-xl bg-red-600 px-4 font-bold"
               >
                 CLEAR
               </button>
             )}
           </div>
 
-          {filteredMovies.length === 0 ? (
-            <p className="text-zinc-400">
-              {movies.length === 0 ? "No movies added yet." : "No matching movies found."}
+          {!movieSearch.trim() ? (
+            <p className="py-5 text-center text-sm text-zinc-500">
+              Search a movie name to view and manage movies.
+            </p>
+          ) : filteredMovies.length === 0 ? (
+            <p className="py-5 text-center text-sm text-zinc-400">
+              No matching movies found.
             </p>
           ) : (
             <div className="space-y-3">
               {filteredMovies.map((movie) => (
                 <div
                   key={movie.id}
-                  className="flex flex-col gap-3 rounded-lg bg-black p-4 sm:flex-row sm:items-center sm:justify-between"
+                  className="flex flex-col gap-3 rounded-xl border border-zinc-800 bg-black p-4 sm:flex-row sm:items-center sm:justify-between"
                 >
                   <div className="min-w-0">
                     <p className="truncate font-semibold">{movie.title}</p>
@@ -1064,7 +1158,7 @@ export default function AdminDashboard() {
                     <button
                       type="button"
                       onClick={() => editMovie(movie)}
-                      className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-bold hover:bg-blue-700"
+                      className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-bold transition hover:bg-blue-700"
                     >
                       EDIT MOVIE
                     </button>
@@ -1072,7 +1166,7 @@ export default function AdminDashboard() {
                     <button
                       type="button"
                       onClick={() => deleteMovie(movie)}
-                      className="rounded-lg bg-red-600 px-4 py-2 text-sm font-bold hover:bg-red-700"
+                      className="rounded-lg bg-red-600 px-4 py-2 text-sm font-bold transition hover:bg-red-700"
                     >
                       DELETE
                     </button>

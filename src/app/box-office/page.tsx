@@ -24,6 +24,19 @@ type Movie = {
   box_office_status: string | null;
 };
 
+type DailyBoxOffice = {
+  movie_id: number;
+  collection_date: string;
+  day_number: number | null;
+  india_net_daily: number | string | null;
+  india_net_total: number | string | null;
+  india_gross_total: number | string | null;
+  worldwide_gross_total: number | string | null;
+  source_name: string | null;
+  source_url: string | null;
+  fetched_at: string;
+};
+
 type Article = {
   id: number;
   movie_title: string;
@@ -48,14 +61,15 @@ type Article = {
 
 type ArticleLanguage = "hi" | "en";
 
-function numberValue(value: number | string | null) {
-  if (value === null || value === "") return 0;
+function numberValue(value: number | string | null | undefined) {
+  if (value === null || value === undefined || value === "") return 0;
   const n = Number(value);
   return Number.isFinite(n) ? n : 0;
 }
 
-function amount(value: number | string | null) {
-  if (value === null || value === "") return "N/A";
+function amount(value: number | string | null | undefined) {
+  if (value === null || value === undefined || value === "") return "N/A";
+
   const n = Number(value);
   if (!Number.isFinite(n)) return String(value);
 
@@ -125,6 +139,7 @@ function getArticleContent(
 export default function BoxOfficePage() {
   const [movies, setMovies] = useState<Movie[]>([]);
   const [articles, setArticles] = useState<Article[]>([]);
+  const [dailyRecords, setDailyRecords] = useState<DailyBoxOffice[]>([]);
   const [search, setSearch] = useState("");
   const [showSuggestions, setShowSuggestions] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -142,32 +157,85 @@ export default function BoxOfficePage() {
     );
 
     async function loadData() {
-      const [movieResult, articleResult] = await Promise.all([
-        supabase.from("movies").select("*"),
-        supabase
-          .from("box_office_articles")
-          .select("*")
-          .eq("status", "PUBLISHED")
-          .order("created_at", { ascending: false }),
-      ]);
+      try {
+        const [movieResult, articleResult, dailyResult] = await Promise.all([
+          supabase.from("movies").select("*"),
 
-      if (movieResult.error) {
-        setError(movieResult.error.message);
-      } else {
-        setMovies((movieResult.data || []) as Movie[]);
+          supabase
+            .from("box_office_articles")
+            .select("*")
+            .eq("status", "PUBLISHED")
+            .order("created_at", { ascending: false }),
+
+          fetch("/api/box-office-tracker/latest", {
+            cache: "no-store",
+          })
+            .then(async (response) => {
+              if (!response.ok) {
+                throw new Error("Daily box office data load failed");
+              }
+              return response.json();
+            })
+            .catch((err) => {
+              console.error("Daily Box Office:", err);
+              return { data: [] };
+            }),
+        ]);
+
+        if (movieResult.error) {
+          setError(movieResult.error.message);
+        } else {
+          setMovies((movieResult.data || []) as Movie[]);
+        }
+
+        if (!articleResult.error) {
+          setArticles((articleResult.data || []) as Article[]);
+        } else {
+          console.error("Articles:", articleResult.error.message);
+        }
+
+        setDailyRecords(
+          Array.isArray(dailyResult.data) ? dailyResult.data : []
+        );
+      } catch (err) {
+        console.error("Box Office page:", err);
+        setError(
+          err instanceof Error ? err.message : "Could not load box office data"
+        );
+      } finally {
+        setLoading(false);
       }
-
-      if (!articleResult.error) {
-        setArticles((articleResult.data || []) as Article[]);
-      } else {
-        console.error("Articles:", articleResult.error.message);
-      }
-
-      setLoading(false);
     }
 
     loadData();
   }, []);
+
+  const latestDailyByMovie = useMemo(() => {
+    const sortedRecords = [...dailyRecords].sort((a, b) => {
+      const dateDifference =
+        Date.parse(`${b.collection_date || ""}T00:00:00`) -
+        Date.parse(`${a.collection_date || ""}T00:00:00`);
+
+      if (dateDifference !== 0) return dateDifference;
+
+      return (
+        Date.parse(b.fetched_at || "") -
+        Date.parse(a.fetched_at || "")
+      );
+    });
+
+    const latestMap = new Map<number, DailyBoxOffice>();
+
+    sortedRecords.forEach((record) => {
+      const movieId = Number(record.movie_id);
+
+      if (movieId && !latestMap.has(movieId)) {
+        latestMap.set(movieId, record);
+      }
+    });
+
+    return latestMap;
+  }, [dailyRecords]);
 
   const latestMovies = useMemo(() => {
     if (!today) return [];
@@ -198,6 +266,7 @@ export default function BoxOfficePage() {
       .slice(0, 10);
   }, [movies, today]);
 
+  // Tracker records ko bhi Box Office movies mein include kiya gaya hai.
   const boxOfficeMovies = useMemo(() => {
     return movies
       .filter(
@@ -207,27 +276,52 @@ export default function BoxOfficePage() {
           movie.box_office_worldwide !== null ||
           movie.box_office_budget !== null ||
           !!movie.box_office_status ||
-          !!getArticleForMovie(movie, articles)
+          !!getArticleForMovie(movie, articles) ||
+          latestDailyByMovie.has(Number(movie.id))
       )
-      .sort(
-        (a, b) =>
-          numberValue(b.box_office_worldwide) -
-          numberValue(a.box_office_worldwide)
-      );
-  }, [movies, articles]);
+      .sort((a, b) => {
+        const aDaily = latestDailyByMovie.get(Number(a.id));
+        const bDaily = latestDailyByMovie.get(Number(b.id));
 
+        const aWorldwide = numberValue(
+          aDaily?.worldwide_gross_total ?? a.box_office_worldwide
+        );
+
+        const bWorldwide = numberValue(
+          bDaily?.worldwide_gross_total ?? b.box_office_worldwide
+        );
+
+        return bWorldwide - aWorldwide;
+      });
+  }, [movies, articles, latestDailyByMovie]);
+
+  // Trending mein manual collection aur daily tracker dono use honge.
   const trendingMovies = useMemo(() => {
-    return [...movies]
-      .filter(
-        (movie) => numberValue(movie.box_office_worldwide) > 0
-      )
-      .sort(
-        (a, b) =>
-          numberValue(b.box_office_worldwide) -
-          numberValue(a.box_office_worldwide)
-      )
+    return [...boxOfficeMovies]
+      .filter((movie) => {
+        const daily = latestDailyByMovie.get(Number(movie.id));
+
+        return (
+          numberValue(
+            daily?.worldwide_gross_total ?? movie.box_office_worldwide
+          ) > 0
+        );
+      })
+      .sort((a, b) => {
+        const aDaily = latestDailyByMovie.get(Number(a.id));
+        const bDaily = latestDailyByMovie.get(Number(b.id));
+
+        return (
+          numberValue(
+            bDaily?.worldwide_gross_total ?? b.box_office_worldwide
+          ) -
+          numberValue(
+            aDaily?.worldwide_gross_total ?? a.box_office_worldwide
+          )
+        );
+      })
       .slice(0, 10);
-  }, [movies]);
+  }, [boxOfficeMovies, latestDailyByMovie]);
 
   const searchResults = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -272,17 +366,25 @@ export default function BoxOfficePage() {
     });
   }, [articles, search]);
 
-  const highestWorldwide = boxOfficeMovies.reduce(
-    (max, movie) =>
-      Math.max(max, numberValue(movie.box_office_worldwide)),
-    0
-  );
+  const highestWorldwide = boxOfficeMovies.reduce((max, movie) => {
+    const daily = latestDailyByMovie.get(Number(movie.id));
 
-  const highestIndia = boxOfficeMovies.reduce(
-    (max, movie) =>
-      Math.max(max, numberValue(movie.box_office_india_net)),
-    0
-  );
+    return Math.max(
+      max,
+      numberValue(
+        daily?.worldwide_gross_total ?? movie.box_office_worldwide
+      )
+    );
+  }, 0);
+
+  const highestIndia = boxOfficeMovies.reduce((max, movie) => {
+    const daily = latestDailyByMovie.get(Number(movie.id));
+
+    return Math.max(
+      max,
+      numberValue(daily?.india_net_total ?? movie.box_office_india_net)
+    );
+  }, 0);
 
   function openMovie(movie: Movie) {
     setSelectedMovie(movie);
@@ -292,18 +394,22 @@ export default function BoxOfficePage() {
 
   if (loading) {
     return (
-      <main className="min-h-screen bg-[#080808] p-10 text-center text-white">
-        <div className="animate-pulse text-sm tracking-widest text-red-500">
-          LOADING BOX OFFICE...
+      <main className="flex min-h-screen items-center justify-center bg-[#080808] text-white">
+        <div className="text-center">
+          <div className="mx-auto mb-4 h-10 w-10 animate-spin rounded-full border-2 border-red-900 border-t-red-500" />
+          <p className="text-xs font-bold tracking-[4px] text-red-500">
+            MOVIES DEKH
+          </p>
+          <p className="mt-2 text-[10px] tracking-[2px] text-zinc-600">
+            LOADING BOX OFFICE...
+          </p>
         </div>
       </main>
     );
   }
 
   return (
-    <main className="min-h-screen overflow-hidden bg-[#080808] text-white">
-
-      {/* GOOGLE FONTS */}
+    <main className="box-office-page min-h-screen overflow-hidden bg-[#080808] text-white">
       <link rel="preconnect" href="https://fonts.googleapis.com" />
       <link
         rel="preconnect"
@@ -316,6 +422,13 @@ export default function BoxOfficePage() {
       />
 
       <style jsx global>{`
+        .box-office-page {
+          background:
+            radial-gradient(ellipse at 50% 0%, rgba(127, 29, 29, 0.17), transparent 38%),
+            radial-gradient(ellipse at 0% 55%, rgba(127, 29, 29, 0.07), transparent 30%),
+            #080808;
+        }
+
         .article-hindi {
           font-family: "Noto Sans Devanagari", sans-serif;
           font-weight: 400;
@@ -344,12 +457,132 @@ export default function BoxOfficePage() {
           letter-spacing: -0.5px;
           line-height: 1.3;
         }
+
+        .bo-hero {
+          position: relative;
+          isolation: isolate;
+          min-height: 350px;
+          display: flex;
+          align-items: center;
+          overflow: visible;
+          background:
+            radial-gradient(ellipse at 85% 15%, rgba(220, 38, 38, 0.25), transparent 35%),
+            radial-gradient(ellipse at 10% 100%, rgba(127, 29, 29, 0.2), transparent 40%),
+            linear-gradient(115deg, #26090c 0%, #160d10 48%, #090909 100%);
+          box-shadow: 0 25px 90px rgba(0,0,0,.3), inset 0 1px rgba(255,255,255,.06);
+        }
+
+        .bo-hero::after {
+          content: "BOX OFFICE";
+          position: absolute;
+          z-index: -1;
+          right: -15px;
+          bottom: -32px;
+          color: rgba(255,255,255,.035);
+          font-size: clamp(65px, 13vw, 165px);
+          font-weight: 900;
+          letter-spacing: -.09em;
+          white-space: nowrap;
+          pointer-events: none;
+        }
+
+        .bo-search input {
+          background: rgba(12,12,12,.88);
+          border-color: rgba(255,255,255,.15);
+          backdrop-filter: blur(18px);
+        }
+
+        .bo-search input:focus {
+          border-color: rgba(220,38,38,.75);
+          box-shadow: 0 0 0 4px rgba(220,38,38,.12);
+        }
+
+        .bo-stat {
+          min-height: 142px;
+          position: relative;
+          overflow: hidden;
+          border: 1px solid rgba(255,255,255,.09);
+          background: linear-gradient(145deg, #1b1b1b, #0d0d0d);
+          box-shadow: 0 12px 35px rgba(0,0,0,.2);
+          transition: transform .25s ease, border-color .25s ease;
+        }
+
+        .bo-stat::after {
+          content: "";
+          position: absolute;
+          top: -35px;
+          right: -35px;
+          width: 110px;
+          height: 110px;
+          border-radius: 50%;
+          background: rgba(220,38,38,.12);
+          filter: blur(25px);
+          pointer-events: none;
+        }
+
+        .bo-stat:hover {
+          transform: translateY(-3px);
+          border-color: rgba(220,38,38,.4);
+        }
+
+        .bo-card {
+          border: 1px solid rgba(255,255,255,.09);
+          background: linear-gradient(155deg, #181818, #0d0d0d);
+          box-shadow: 0 12px 35px rgba(0,0,0,.17);
+          transition: transform .25s ease, border-color .25s ease, box-shadow .25s ease;
+        }
+
+        .bo-card:hover {
+          transform: translateY(-5px);
+          border-color: rgba(220,38,38,.55);
+          box-shadow: 0 18px 45px rgba(120,0,0,.17);
+        }
+
+        .bo-card img {
+          transition: transform .65s cubic-bezier(.2,.7,.2,1);
+        }
+
+        .bo-card:hover img {
+          transform: scale(1.06);
+        }
+
+        .bo-news {
+          border: 1px solid rgba(255,255,255,.09);
+          background: linear-gradient(155deg, #181818, #0d0d0d);
+          transition: transform .25s ease, border-color .25s ease;
+        }
+
+        .bo-news:hover {
+          transform: translateY(-4px);
+          border-color: rgba(220,38,38,.5);
+        }
+
+        .bo-modal {
+          scrollbar-width: thin;
+          scrollbar-color: #7f1d1d #101010;
+          box-shadow: 0 30px 100px rgba(0,0,0,.7);
+        }
+
+        .box-office-page button:focus-visible,
+        .box-office-page a:focus-visible {
+          outline: 2px solid #dc2626;
+          outline-offset: 3px;
+        }
+
+        @media (max-width: 640px) {
+          .bo-hero {
+            min-height: 330px;
+          }
+
+          .bo-stat {
+            min-height: 120px;
+          }
+        }
       `}</style>
 
-      <div className="mx-auto max-w-7xl px-4 py-5 sm:px-6 lg:px-8">
-
+      <div className="mx-auto max-w-[1380px] px-4 py-5 sm:px-6 lg:px-10">
         {/* HEADER */}
-        <header className="mb-5 flex items-center justify-between gap-4 border-b border-white/10 pb-4">
+        <header className="mb-7 flex items-center justify-between gap-4 border-b border-white/[0.08] pb-5">
           <Link
             href="/"
             className="movie-logo whitespace-nowrap text-2xl text-red-600 sm:text-3xl"
@@ -357,151 +590,173 @@ export default function BoxOfficePage() {
             MOVIES <span className="text-white">DEKH</span>
           </Link>
 
-          <Link
-            href="/"
-            className="rounded-full border border-white/15 px-5 py-2.5 text-xs font-bold text-zinc-300 transition hover:border-red-600 hover:text-white"
-          >
-            ← HOME
-          </Link>
+          <div className="flex items-center gap-4">
+            <span className="hidden text-[10px] font-bold uppercase tracking-[3px] text-zinc-600 sm:inline">
+              CINEMA TRADE ROOM
+            </span>
+            <Link
+              href="/"
+              className="rounded-full border border-white/15 px-5 py-2.5 text-[11px] font-bold tracking-wider text-zinc-300 transition hover:border-red-600 hover:bg-red-600/10 hover:text-white"
+            >
+              ← HOME
+            </Link>
+          </div>
         </header>
 
-        {/* SEARCH */}
-        <section className="relative z-30 mb-8">
-          <div className="relative mx-auto max-w-3xl">
-            <span className="absolute left-4 top-1/2 -translate-y-1/2 text-xl text-zinc-500">
-              ⌕
-            </span>
-
-            <input
-              type="search"
-              value={search}
-              onFocus={() => setShowSuggestions(true)}
-              onChange={(e) => {
-                setSearch(e.target.value);
-                setShowSuggestions(true);
-              }}
-              placeholder="Search any movie for its Box Office report..."
-              className="w-full rounded-full border border-white/10 bg-[#151515] py-3.5 pl-12 pr-20 text-sm text-white outline-none transition placeholder:text-zinc-600 focus:border-red-600"
-            />
-
-            {search && (
-              <button
-                onClick={() => {
-                  setSearch("");
-                  setShowSuggestions(false);
-                }}
-                className="absolute right-5 top-1/2 -translate-y-1/2 text-xs font-bold text-red-400"
-              >
-                CLEAR
-              </button>
-            )}
-
-            {showSuggestions && search.trim() && (
-              <div className="absolute left-0 right-0 top-full mt-3 max-h-[420px] overflow-y-auto rounded-2xl border border-white/10 bg-[#151515] p-2 shadow-2xl">
-                {searchResults.length === 0 ? (
-                  <p className="p-5 text-center text-sm text-zinc-500">
-                    No movie found. Try another title.
-                  </p>
-                ) : (
-                  searchResults.map((movie) => {
-                    const article = getArticleForMovie(movie, articles);
-
-                    return (
-                      <button
-                        key={movie.id}
-                        type="button"
-                        onClick={() => openMovie(movie)}
-                        className="flex w-full items-center gap-4 rounded-xl p-3 text-left transition hover:bg-white/5"
-                      >
-                        {movie.poster ? (
-                          <img
-                            src={movie.poster}
-                            alt={movie.title}
-                            className="h-16 w-12 rounded-lg object-cover"
-                          />
-                        ) : (
-                          <div className="flex h-16 w-12 items-center justify-center rounded-lg bg-zinc-800 text-[9px] text-zinc-500">
-                            NO POSTER
-                          </div>
-                        )}
-
-                        <div className="min-w-0 flex-1">
-                          <p className="truncate text-sm font-bold text-white">
-                            {movie.title}
-                          </p>
-                          <p className="mt-1 text-xs text-zinc-500">
-                            {movie.year || "Year N/A"} • {movie.genre || "Movie"}
-                          </p>
-                          <p className="mt-1 text-[10px] font-bold uppercase tracking-wider text-red-400">
-                            {article ? "Read Box Office Report" : "View Box Office Details"}
-                          </p>
-                        </div>
-
-                        <span className="text-red-500">→</span>
-                      </button>
-                    );
-                  })
-                )}
-              </div>
-            )}
-          </div>
-        </section>
-
-        {/* HERO */}
-        <section className="relative mb-10 overflow-hidden rounded-3xl border border-red-900/30 bg-gradient-to-br from-[#260b0d] via-[#130d0e] to-[#090909] px-6 py-12 sm:px-10 sm:py-16">
-          <div className="pointer-events-none absolute -right-20 -top-24 h-80 w-80 rounded-full bg-red-600/10 blur-3xl" />
-
-          <div className="relative max-w-3xl">
-            <div className="mb-5 flex items-center gap-2 text-xs font-bold uppercase tracking-[4px] text-red-400">
-              <span className="h-2 w-2 animate-pulse rounded-full bg-red-500" />
+        {/* HERO + SEARCH */}
+        <section className="bo-hero z-20 mb-10 rounded-[28px] border border-red-900/30 px-6 py-10 sm:px-10 sm:py-14 lg:px-14">
+          <div className="relative z-10 w-full max-w-3xl">
+            <div className="mb-5 flex items-center gap-2 text-[10px] font-black uppercase tracking-[3px] text-red-400 sm:text-xs">
+              <span className="h-2 w-2 animate-pulse rounded-full bg-red-500 shadow-[0_0_12px_#ef4444]" />
               Cinema Business & Analysis
             </div>
 
-            <h1 className="text-4xl font-black leading-tight sm:text-6xl">
+            <h1 className="text-4xl font-black leading-[1.08] tracking-tight sm:text-6xl lg:text-7xl">
               BOX OFFICE
               <br />
-              <span className="text-red-600">COLLECTION</span>
+              <span className="text-red-600">INTELLIGENCE.</span>
             </h1>
 
             <p className="mt-5 max-w-xl text-sm leading-7 text-zinc-400 sm:text-base">
-              Explore movie box office reports, India collections,
-              worldwide earnings, budgets, verdicts and cinema news.
+              Explore movie collections, worldwide earnings, budgets,
+              verdicts and the latest cinema business updates.
             </p>
+
+            <div className="bo-search relative z-30 mt-8 max-w-2xl">
+              <div className="relative">
+                <span className="absolute left-5 top-1/2 -translate-y-1/2 text-xl text-zinc-500">
+                  ⌕
+                </span>
+
+                <input
+                  type="search"
+                  value={search}
+                  onFocus={() => setShowSuggestions(true)}
+                  onChange={(e) => {
+                    setSearch(e.target.value);
+                    setShowSuggestions(true);
+                  }}
+                  placeholder="Search any movie for its Box Office report..."
+                  className="w-full rounded-2xl border py-4 pl-14 pr-20 text-sm text-white outline-none transition placeholder:text-zinc-500"
+                />
+
+                {search && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSearch("");
+                      setShowSuggestions(false);
+                    }}
+                    className="absolute right-5 top-1/2 -translate-y-1/2 text-[10px] font-black tracking-wider text-red-400 hover:text-white"
+                  >
+                    CLEAR
+                  </button>
+                )}
+              </div>
+
+              {showSuggestions && search.trim() && (
+                <div className="absolute left-0 right-0 top-full mt-3 max-h-[420px] overflow-y-auto rounded-2xl border border-white/10 bg-[#151515] p-2 shadow-2xl">
+                  {searchResults.length === 0 ? (
+                    <p className="p-5 text-center text-sm text-zinc-500">
+                      No movie found. Try another title.
+                    </p>
+                  ) : (
+                    searchResults.map((movie) => {
+                      const article = getArticleForMovie(movie, articles);
+
+                      return (
+                        <button
+                          key={movie.id}
+                          type="button"
+                          onClick={() => openMovie(movie)}
+                          className="flex w-full items-center gap-4 rounded-xl p-3 text-left transition hover:bg-white/5"
+                        >
+                          {movie.poster ? (
+                            <img
+                              src={movie.poster}
+                              alt={movie.title}
+                              className="h-16 w-12 rounded-lg object-cover"
+                            />
+                          ) : (
+                            <div className="flex h-16 w-12 items-center justify-center rounded-lg bg-zinc-800 text-[9px] text-zinc-500">
+                              NO POSTER
+                            </div>
+                          )}
+
+                          <div className="min-w-0 flex-1">
+                            <p className="truncate text-sm font-bold text-white">
+                              {movie.title}
+                            </p>
+                            <p className="mt-1 text-xs text-zinc-500">
+                              {movie.year || "Year N/A"} • {movie.genre || "Movie"}
+                            </p>
+                            <p className="mt-1 text-[10px] font-bold uppercase tracking-wider text-red-400">
+                              {article
+                                ? "Read Box Office Report"
+                                : "View Box Office Details"}
+                            </p>
+                          </div>
+
+                          <span className="text-red-500">→</span>
+                        </button>
+                      );
+                    })
+                  )}
+                </div>
+              )}
+            </div>
+
+            <div className="mt-5 flex flex-wrap gap-x-6 gap-y-2 text-[10px] font-bold uppercase tracking-[1.5px] text-zinc-500">
+              <span>INDIA COLLECTIONS</span>
+              <span>WORLDWIDE REPORTS</span>
+              <span>CINEMA NEWS</span>
+            </div>
           </div>
         </section>
 
         {/* STATS */}
-        <section className="mb-10 grid grid-cols-1 gap-4 sm:grid-cols-3">
-          <div className="rounded-2xl border border-white/10 bg-[#121212] p-6">
-            <p className="text-xs font-bold uppercase tracking-wider text-zinc-500">
-              Movies Tracked
+        <section className="mb-14 grid grid-cols-1 gap-4 sm:grid-cols-3">
+          <div className="bo-stat rounded-2xl p-5 sm:p-6">
+            <div className="flex items-center justify-between">
+              <p className="text-[10px] font-black uppercase tracking-[2px] text-zinc-500">
+                Movies Tracked
+              </p>
+              <span className="text-lg text-red-500">▣</span>
+            </div>
+            <p className="mt-4 text-3xl font-black text-white">
+              {boxOfficeMovies.length.toLocaleString("en-IN")}
             </p>
-            <p className="mt-3 text-3xl font-black">{boxOfficeMovies.length}</p>
-            <p className="mt-2 text-xs text-zinc-600">
-              Movies with box office data or reports
+            <p className="mt-2 text-xs text-zinc-500">
+              Movies with reports and collection data
             </p>
           </div>
 
-          <div className="rounded-2xl border border-white/10 bg-[#121212] p-6">
-            <p className="text-xs font-bold uppercase tracking-wider text-zinc-500">
-              Highest Worldwide
-            </p>
-            <p className="mt-3 text-2xl font-black text-green-400">
+          <div className="bo-stat rounded-2xl p-5 sm:p-6">
+            <div className="flex items-center justify-between">
+              <p className="text-[10px] font-black uppercase tracking-[2px] text-zinc-500">
+                Highest Worldwide
+              </p>
+              <span className="text-lg text-green-400">↗</span>
+            </div>
+            <p className="mt-4 break-words text-2xl font-black text-green-400">
               {highestWorldwide ? amount(highestWorldwide) : "N/A"}
             </p>
-            <p className="mt-2 text-xs text-zinc-600">
+            <p className="mt-2 text-xs text-zinc-500">
               Top worldwide collection
             </p>
           </div>
 
-          <div className="rounded-2xl border border-white/10 bg-[#121212] p-6">
-            <p className="text-xs font-bold uppercase tracking-wider text-zinc-500">
-              Highest India Net
-            </p>
-            <p className="mt-3 text-2xl font-black text-red-500">
+          <div className="bo-stat rounded-2xl p-5 sm:p-6">
+            <div className="flex items-center justify-between">
+              <p className="text-[10px] font-black uppercase tracking-[2px] text-zinc-500">
+                Highest India Net
+              </p>
+              <span className="text-lg text-red-500">₹</span>
+            </div>
+            <p className="mt-4 break-words text-2xl font-black text-red-500">
               {highestIndia ? amount(highestIndia) : "N/A"}
             </p>
-            <p className="mt-2 text-xs text-zinc-600">
+            <p className="mt-2 text-xs text-zinc-500">
               Top India net collection
             </p>
           </div>
@@ -513,14 +768,14 @@ export default function BoxOfficePage() {
           </div>
         )}
 
-        {/* BOX OFFICE TRENDING MOVIES */}
-        <section className="mb-14">
-          <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
+        {/* TRENDING MOVIES */}
+        <section className="mb-16">
+          <div className="mb-7 flex flex-wrap items-end justify-between gap-3">
             <div>
-              <p className="text-xs font-bold uppercase tracking-[3px] text-red-500">
+              <p className="text-[10px] font-black uppercase tracking-[3px] text-red-500">
                 Worldwide Box Office Rankings
               </p>
-              <h2 className="mt-2 text-2xl font-black sm:text-3xl">
+              <h2 className="mt-2 text-2xl font-black tracking-tight sm:text-3xl">
                 Box Office Trending Movies
               </h2>
               <p className="mt-2 text-sm text-zinc-500">
@@ -528,8 +783,8 @@ export default function BoxOfficePage() {
               </p>
             </div>
 
-            <span className="text-xs text-zinc-500">
-              Top {trendingMovies.length} Movies
+            <span className="rounded-full border border-white/10 bg-white/[0.03] px-4 py-2 text-[10px] font-bold text-zinc-400">
+              TOP {trendingMovies.length} MOVIES
             </span>
           </div>
 
@@ -540,79 +795,170 @@ export default function BoxOfficePage() {
             </div>
           ) : (
             <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
-              {trendingMovies.map((movie, index) => (
-                <button
-                  key={movie.id}
-                  type="button"
-                  onClick={() => openMovie(movie)}
-                  className="group overflow-hidden rounded-2xl border border-white/10 bg-[#121212] text-left transition hover:-translate-y-1 hover:border-red-600/70"
-                >
-                  <div className="relative aspect-[2/3] overflow-hidden bg-[#202020]">
-                    {movie.poster ? (
-                      <img
-                        src={movie.poster}
-                        alt={movie.title}
-                        className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
-                      />
-                    ) : (
-                      <div className="flex h-full items-center justify-center text-xs text-zinc-600">
-                        NO POSTER
+              {trendingMovies.map((movie, index) => {
+                const daily = latestDailyByMovie.get(Number(movie.id));
+
+                return (
+                  <button
+                    key={movie.id}
+                    type="button"
+                    onClick={() => openMovie(movie)}
+                    className="bo-card group overflow-hidden rounded-2xl text-left"
+                  >
+                    <div className="relative aspect-[2/3] overflow-hidden bg-[#202020]">
+                      {movie.poster ? (
+                        <img
+                          src={movie.poster}
+                          alt={movie.title}
+                          className="h-full w-full object-cover"
+                        />
+                      ) : (
+                        <div className="flex h-full items-center justify-center text-xs text-zinc-600">
+                          NO POSTER
+                        </div>
+                      )}
+
+                      <div className="absolute left-3 top-3 rounded-lg border border-white/20 bg-black/75 px-3 py-1.5 text-xs font-black backdrop-blur-md">
+                        #{index + 1}
                       </div>
-                    )}
 
-                    <div className="absolute left-3 top-3 rounded-lg bg-red-600 px-3 py-1.5 text-xs font-black">
-                      #{index + 1}
+                      <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black via-black/75 to-transparent p-3 pt-14">
+                        <p className="text-[9px] font-black uppercase tracking-[1.5px] text-red-400">
+                          Worldwide Collection
+                        </p>
+                        <p className="mt-1 text-sm font-black text-green-400">
+                          {amount(
+                            daily?.worldwide_gross_total ??
+                              movie.box_office_worldwide
+                          )}
+                        </p>
+                      </div>
                     </div>
 
-                    <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black via-black/70 to-transparent p-3 pt-12">
-                      <p className="text-[10px] font-bold uppercase tracking-wider text-red-400">
-                        WORLDWIDE COLLECTION
+                    <div className="p-3 sm:p-4">
+                      <h3 className="line-clamp-2 text-sm font-bold transition group-hover:text-red-400">
+                        {movie.title}
+                      </h3>
+                      <p className="mt-1 text-xs text-zinc-500">
+                        {movie.year || "Year N/A"}
                       </p>
-                      <p className="mt-1 text-sm font-black text-green-400">
-                        {amount(movie.box_office_worldwide)}
+
+                      <div className="mt-3 border-t border-white/10 pt-3">
+                        <p className="text-[9px] font-bold uppercase tracking-wider text-zinc-500">
+                          Box Office Verdict
+                        </p>
+                        <p className="mt-1 line-clamp-1 text-xs font-bold text-red-400">
+                          {movie.box_office_status || "Verdict Awaited"}
+                        </p>
+                      </div>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </section>
+
+        {/* ALL TRACKED BOX OFFICE MOVIES */}
+        <section className="mb-16">
+          <div className="mb-7 flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <p className="text-[10px] font-black uppercase tracking-[3px] text-red-500">
+                Box Office Tracker
+              </p>
+              <h2 className="mt-2 text-2xl font-black tracking-tight sm:text-3xl">
+                All Tracked Movies
+              </h2>
+              <p className="mt-2 text-sm text-zinc-500">
+                Movies added to Box Office tracking, including titles awaiting collection updates.
+              </p>
+            </div>
+
+            <span className="rounded-full border border-white/10 bg-white/[0.03] px-4 py-2 text-[10px] font-bold text-zinc-400">
+              {boxOfficeMovies.length} TRACKED
+            </span>
+          </div>
+
+          {boxOfficeMovies.length === 0 ? (
+            <div className="rounded-2xl border border-white/10 bg-[#111] p-8 text-center text-sm text-zinc-500">
+              No tracked movies found.
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
+              {boxOfficeMovies.map((movie) => {
+                const daily = latestDailyByMovie.get(Number(movie.id));
+
+                return (
+                  <button
+                    key={movie.id}
+                    type="button"
+                    onClick={() => openMovie(movie)}
+                    className="bo-card group overflow-hidden rounded-2xl text-left"
+                  >
+                    <div className="relative aspect-[2/3] overflow-hidden bg-[#202020]">
+                      {movie.poster ? (
+                        <img
+                          src={movie.poster}
+                          alt={movie.title}
+                          className="h-full w-full object-cover"
+                        />
+                      ) : (
+                        <div className="flex h-full items-center justify-center text-xs text-zinc-600">
+                          NO POSTER
+                        </div>
+                      )}
+
+                      <div className="absolute left-2 top-2 rounded-md border border-white/20 bg-black/75 px-2 py-1 text-[9px] font-bold text-red-400">
+                        TRACKED
+                      </div>
+
+                      <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black via-black/70 to-transparent p-3 pt-12">
+                        <p className="text-[9px] font-bold uppercase tracking-wider text-zinc-400">
+                          Worldwide
+                        </p>
+                        <p className="mt-1 text-sm font-black text-green-400">
+                          {amount(
+                            daily?.worldwide_gross_total ??
+                              movie.box_office_worldwide
+                          )}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="p-3 sm:p-4">
+                      <h3 className="line-clamp-2 text-sm font-bold transition group-hover:text-red-400">
+                        {movie.title}
+                      </h3>
+                      <p className="mt-1 text-xs text-zinc-500">
+                        {movie.year || "Year N/A"}
+                      </p>
+                      <p className="mt-3 border-t border-white/10 pt-3 text-[10px] font-bold uppercase tracking-wider text-red-400">
+                        {movie.box_office_status || "Tracking"}
                       </p>
                     </div>
-                  </div>
-
-                  <div className="p-3">
-                    <h3 className="line-clamp-2 text-sm font-bold transition group-hover:text-red-400">
-                      {movie.title}
-                    </h3>
-                    <p className="mt-1 text-xs text-zinc-500">
-                      {movie.year || "Year N/A"}
-                    </p>
-
-                    <div className="mt-3 border-t border-white/10 pt-3">
-                      <p className="text-[10px] font-bold uppercase tracking-wider text-zinc-500">
-                        Box Office Verdict
-                      </p>
-                      <p className="mt-1 line-clamp-1 text-xs font-bold text-red-400">
-                        {movie.box_office_status || "Verdict Awaited"}
-                      </p>
-                    </div>
-                  </div>
-                </button>
-              ))}
+                  </button>
+                );
+              })}
             </div>
           )}
         </section>
 
         {/* LATEST MOVIES */}
-        <section className="mb-14">
-          <div className="mb-6 flex items-end justify-between gap-3">
+        <section className="mb-16">
+          <div className="mb-7 flex flex-wrap items-end justify-between gap-3">
             <div>
-              <p className="text-xs font-bold uppercase tracking-[3px] text-red-500">
+              <p className="text-[10px] font-black uppercase tracking-[3px] text-red-500">
                 Fresh From Cinema
               </p>
-              <h2 className="mt-2 text-2xl font-black sm:text-3xl">
+              <h2 className="mt-2 text-2xl font-black tracking-tight sm:text-3xl">
                 Latest Movies
               </h2>
               <p className="mt-2 text-sm text-zinc-500">
                 Latest released movies from MOVIES DEKH.
               </p>
             </div>
-            <span className="text-xs text-zinc-500">
-              {latestMovies.length} Movies
+            <span className="rounded-full border border-white/10 bg-white/[0.03] px-4 py-2 text-[10px] font-bold text-zinc-400">
+              {latestMovies.length} MOVIES
             </span>
           </div>
 
@@ -627,14 +973,14 @@ export default function BoxOfficePage() {
                   key={movie.id}
                   type="button"
                   onClick={() => openMovie(movie)}
-                  className="group w-full overflow-hidden rounded-2xl border border-white/10 bg-[#121212] text-left transition hover:-translate-y-1 hover:border-red-600/70"
+                  className="bo-card group w-full overflow-hidden rounded-2xl text-left"
                 >
                   <div className="relative aspect-[2/3] overflow-hidden bg-[#202020]">
                     {movie.poster ? (
                       <img
                         src={movie.poster}
                         alt={movie.title}
-                        className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
+                        className="h-full w-full object-cover"
                       />
                     ) : (
                       <div className="flex h-full items-center justify-center text-xs text-zinc-600">
@@ -643,13 +989,13 @@ export default function BoxOfficePage() {
                     )}
 
                     <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black via-black/50 to-transparent p-3 pt-12">
-                      <span className="text-[10px] font-bold uppercase tracking-wider text-red-400">
+                      <span className="text-[9px] font-black uppercase tracking-[1.5px] text-red-400">
                         BOX OFFICE
                       </span>
                     </div>
                   </div>
 
-                  <div className="p-3">
+                  <div className="p-3 sm:p-4">
                     <h3 className="line-clamp-2 text-sm font-bold transition group-hover:text-red-400">
                       {movie.title}
                     </h3>
@@ -666,12 +1012,15 @@ export default function BoxOfficePage() {
         {/* LATEST NEWS */}
         <section className="mb-16">
           <div className="mb-7">
-            <p className="text-xs font-bold uppercase tracking-[3px] text-red-500">
+            <p className="text-[10px] font-black uppercase tracking-[3px] text-red-500">
               Latest Updates
             </p>
-            <h2 className="mt-2 text-2xl font-black sm:text-3xl">
+            <h2 className="mt-2 text-2xl font-black tracking-tight sm:text-3xl">
               Latest Cinema News
             </h2>
+            <p className="mt-2 text-sm text-zinc-500">
+              Stories and updates from the world of cinema.
+            </p>
           </div>
 
           {filteredNews.length === 0 ? (
@@ -685,7 +1034,7 @@ export default function BoxOfficePage() {
               {filteredNews.map((article) => (
                 <article
                   key={article.id}
-                  className="overflow-hidden rounded-2xl border border-white/10 bg-[#121212] transition hover:border-red-700/60"
+                  className="bo-news overflow-hidden rounded-2xl"
                 >
                   {article.thumbnail ? (
                     <img
@@ -700,7 +1049,7 @@ export default function BoxOfficePage() {
                   )}
 
                   <div className="p-5">
-                    <p className="text-xs font-bold uppercase tracking-wider text-red-500">
+                    <p className="text-[10px] font-black uppercase tracking-[2px] text-red-500">
                       {article.industry || "Cinema News"}
                     </p>
 
@@ -712,7 +1061,7 @@ export default function BoxOfficePage() {
                       {article.content || "Read the latest cinema update."}
                     </p>
 
-                    <p className="mt-4 text-xs text-zinc-600">
+                    <p className="mt-5 border-t border-white/10 pt-4 text-xs text-zinc-600">
                       {article.movie_title}
                     </p>
                   </div>
@@ -723,7 +1072,7 @@ export default function BoxOfficePage() {
         </section>
 
         {/* FOOTER */}
-        <footer className="border-t border-white/10 py-8 text-center">
+        <footer className="border-t border-white/10 py-9 text-center">
           <Link href="/" className="movie-logo text-xl text-red-600">
             MOVIES <span className="text-white">DEKH</span>
           </Link>
@@ -745,16 +1094,21 @@ export default function BoxOfficePage() {
           onClick={() => setSelectedMovie(null)}
         >
           <div
-            className="relative max-h-[90vh] w-full max-w-4xl overflow-y-auto rounded-3xl border border-red-900/40 bg-[#101010] shadow-2xl"
+            className="bo-modal relative max-h-[90vh] w-full max-w-4xl overflow-y-auto rounded-3xl border border-red-900/40 bg-[#101010]"
             onClick={(e) => e.stopPropagation()}
           >
             {(() => {
               const movie = selectedMovie;
+
+              const daily = latestDailyByMovie.get(Number(movie.id));
+
               const article = getArticleForMovie(movie, articles);
+
               const articleContent = getArticleContent(
                 article,
                 articleLanguage
               );
+
               const articleHeadline = getArticleHeadline(
                 article,
                 articleLanguage,
@@ -788,6 +1142,7 @@ export default function BoxOfficePage() {
                           NO POSTER
                         </div>
                       )}
+
                       <div className="absolute inset-0 bg-gradient-to-t from-black/70 to-transparent sm:bg-gradient-to-r" />
                     </div>
 
@@ -819,6 +1174,7 @@ export default function BoxOfficePage() {
                         <p className="text-xs font-bold uppercase tracking-wider text-zinc-500">
                           Box Office Verdict
                         </p>
+
                         <p className="mt-2 text-2xl font-black text-red-400">
                           {article?.verdict ||
                             movie.box_office_status ||
@@ -834,6 +1190,7 @@ export default function BoxOfficePage() {
                       <p className="text-[10px] font-bold uppercase tracking-[3px] text-red-500">
                         Collection Breakdown
                       </p>
+
                       <h3 className="mt-2 text-2xl font-black">
                         Box Office Collection
                       </h3>
@@ -841,9 +1198,21 @@ export default function BoxOfficePage() {
 
                     <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                       {[
-                        ["India Net", movie.box_office_india_net],
-                        ["India Gross", movie.box_office_india_gross],
-                        ["Worldwide", movie.box_office_worldwide],
+                        [
+                          "India Net",
+                          daily?.india_net_total ??
+                            movie.box_office_india_net,
+                        ],
+                        [
+                          "India Gross",
+                          daily?.india_gross_total ??
+                            movie.box_office_india_gross,
+                        ],
+                        [
+                          "Worldwide",
+                          daily?.worldwide_gross_total ??
+                            movie.box_office_worldwide,
+                        ],
                         ["Budget", movie.box_office_budget],
                       ].map(([label, value]) => (
                         <div
@@ -853,12 +1222,56 @@ export default function BoxOfficePage() {
                           <p className="text-[10px] font-bold uppercase tracking-wider text-zinc-500">
                             {label}
                           </p>
+
                           <p className="mt-3 break-words text-lg font-black text-white sm:text-xl">
                             {amount(value as number | string | null)}
                           </p>
                         </div>
                       ))}
                     </div>
+
+                    {daily && (
+                      <div className="mt-4 rounded-xl border border-white/10 bg-[#181818] p-4">
+                        <div className="flex flex-wrap items-center justify-between gap-3">
+                          <div>
+                            <p className="text-[10px] font-bold uppercase tracking-wider text-red-400">
+                              Daily Tracker Update
+                            </p>
+
+                            <p className="mt-2 text-sm font-bold text-white">
+                              Day {daily.day_number ?? "N/A"} Collection:{" "}
+                              {amount(daily.india_net_daily)}
+                            </p>
+
+                            <p className="mt-1 text-xs text-zinc-500">
+                              Updated:{" "}
+                              {daily.collection_date
+                                ? new Date(
+                                    `${daily.collection_date}T00:00:00`
+                                  ).toLocaleDateString("en-IN")
+                                : "Date unavailable"}
+                            </p>
+
+                            {daily.source_name && (
+                              <p className="mt-1 text-xs text-zinc-500">
+                                Source: {daily.source_name}
+                              </p>
+                            )}
+                          </div>
+
+                          {daily.source_url && (
+                            <a
+                              href={daily.source_url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-xs font-bold text-red-400 hover:text-red-300"
+                            >
+                              VIEW SOURCE →
+                            </a>
+                          )}
+                        </div>
+                      </div>
+                    )}
 
                     {/* ARTICLE */}
                     <div className="mt-8 border-t border-white/10 pt-7">
@@ -867,6 +1280,7 @@ export default function BoxOfficePage() {
                           <p className="text-[10px] font-bold uppercase tracking-[3px] text-red-500">
                             Movie Report
                           </p>
+
                           <h3 className="mt-2 text-xl font-black">
                             Box Office Article
                           </h3>
@@ -900,7 +1314,6 @@ export default function BoxOfficePage() {
                         </div>
                       </div>
 
-                      {/* ARTICLE HEADING */}
                       <h3
                         className={`mt-7 text-2xl text-white sm:text-3xl ${
                           hindi
@@ -911,13 +1324,10 @@ export default function BoxOfficePage() {
                         {articleHeadline}
                       </h3>
 
-                      {/* ARTICLE BODY */}
                       {articleContent ? (
                         <div
                           className={`mt-6 whitespace-pre-wrap text-[16px] text-zinc-300 sm:text-[17px] ${
-                            hindi
-                              ? "article-hindi"
-                              : "article-english"
+                            hindi ? "article-hindi" : "article-english"
                           }`}
                         >
                           {articleContent}
@@ -929,6 +1339,7 @@ export default function BoxOfficePage() {
                               ? "इस भाषा में Article उपलब्ध नहीं है"
                               : "Article Not Available In This Language"}
                           </p>
+
                           <p className="mt-2 text-sm leading-7 text-zinc-400">
                             {hindi
                               ? "Admin Panel में इस Movie का Hindi Article लिखकर Publish करें। आप ऊपर English बटन दबाकर English Article भी पढ़ सकते हैं।"
@@ -940,7 +1351,9 @@ export default function BoxOfficePage() {
                       {article?.created_at && (
                         <p className="mt-5 text-xs text-zinc-600">
                           Report updated:{" "}
-                          {new Date(article.created_at).toLocaleDateString("en-IN")}
+                          {new Date(article.created_at).toLocaleDateString(
+                            "en-IN"
+                          )}
                         </p>
                       )}
 
