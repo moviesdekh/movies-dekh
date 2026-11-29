@@ -1,4 +1,4 @@
-﻿
+
 "use client";
 
 import {
@@ -221,6 +221,53 @@ function BrandLogo({ onHomeClick }: { onHomeClick?: () => void }) {
   );
 }
 
+function ScrollArrows({ targetId }: { targetId: string }) {
+  function scroll(direction: "left" | "right") {
+    document.getElementById(targetId)?.scrollBy({
+      left: direction === "right" ? 450 : -450,
+      behavior: "smooth",
+    });
+  }
+
+  function startAutoScroll(event: MouseEvent<HTMLButtonElement>, direction: "left" | "right") {
+    const button = event.currentTarget;
+    const element = document.getElementById(targetId);
+    if (!element) return;
+
+    const timer = window.setInterval(() => {
+      element.scrollBy({ left: direction === "right" ? 5 : -5, behavior: "auto" });
+    }, 16);
+
+    button.dataset.scrollTimer = String(timer);
+  }
+
+  function stopAutoScroll(event: MouseEvent<HTMLButtonElement>) {
+    const button = event.currentTarget;
+    if (button.dataset.scrollTimer) {
+      window.clearInterval(Number(button.dataset.scrollTimer));
+      delete button.dataset.scrollTimer;
+    }
+  }
+
+  return (
+    <div className="flex shrink-0 gap-2">
+      {(["left", "right"] as const).map((direction) => (
+        <button
+          key={direction}
+          type="button"
+          onClick={() => scroll(direction)}
+          onMouseEnter={(event) => startAutoScroll(event, direction)}
+          onMouseLeave={stopAutoScroll}
+          aria-label={direction === "left" ? "Scroll left" : "Scroll right"}
+          className="flex h-9 w-9 items-center justify-center rounded-full border border-white/15 bg-[#181818] text-xl font-bold text-white shadow-lg transition-all duration-200 hover:scale-110 hover:border-red-600 hover:bg-red-600"
+        >
+          {direction === "left" ? "‹" : "›"}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 function SectionHeading({
   title,
   accent,
@@ -232,19 +279,11 @@ function SectionHeading({
   subtitle?: string;
   id?: string;
 }) {
-  function scroll(direction: "left" | "right") {
-    if (!id) return;
-    document.getElementById(id)?.scrollBy({
-      left: direction === "right" ? 450 : -450,
-      behavior: "smooth",
-    });
-  }
-
   return (
     <div className="mb-6 flex items-end justify-between gap-3 border-l-2 border-red-600 pl-4">
       <div>
         {subtitle && (
-          <p className="mb-1 text-[7px] font-bold uppercase tracking-[1.5px] sm:text-[9px] sm:tracking-[3px] text-red-500">
+          <p className="mb-1 text-[7px] font-bold uppercase tracking-[1.5px] text-red-500 sm:text-[9px] sm:tracking-[3px]">
             {subtitle}
           </p>
         )}
@@ -252,29 +291,10 @@ function SectionHeading({
           {title} <span className="text-red-500">{accent}</span>
         </h2>
       </div>
-
-      {id && (
-        <div className="flex gap-2">
-          <button
-            onClick={() => scroll("left")}
-            aria-label="Scroll left"
-            className="flex h-9 w-9 items-center justify-center rounded-full border border-white/15 bg-white/[0.05] text-lg transition-colors hover:border-red-600 hover:bg-red-600"
-          >
-            ‹
-          </button>
-          <button
-            onClick={() => scroll("right")}
-            aria-label="Scroll right"
-            className="flex h-9 w-9 items-center justify-center rounded-full border border-white/15 bg-white/[0.05] text-lg transition-colors hover:border-red-600 hover:bg-red-600"
-          >
-            ›
-          </button>
-        </div>
-      )}
+      {id && <ScrollArrows targetId={id} />}
     </div>
   );
 }
-
 function MovieCard({ movie }: { movie: Movie }) {
   const [saved, setSaved] = useState(false);
   const [preview, setPreview] = useState(false);
@@ -347,11 +367,17 @@ function MovieCard({ movie }: { movie: Movie }) {
         <button
           type="button"
           onClick={toggleWatchlist}
-          className={`absolute bottom-2 left-2 z-10 rounded-md px-2.5 py-2 text-[9px] font-black ${
-            saved ? "bg-red-600 text-white" : "bg-black/80 text-white hover:bg-red-600"
+          aria-label={saved ? "Remove from watchlist" : "Add to watchlist"}
+          title={saved ? "Remove from watchlist" : "Add to watchlist"}
+          className={`absolute bottom-2 left-2 z-10 flex h-9 w-9 items-center justify-center rounded-full border shadow-lg backdrop-blur-md transition-all duration-200 hover:scale-110 ${
+            saved
+              ? "border-red-500 bg-red-600 text-white"
+              : "border-white/30 bg-black/75 text-white hover:border-red-500 hover:bg-red-600"
           }`}
         >
-          {saved ? "✓ SAVED" : "+ WATCHLIST"}
+          <svg viewBox="0 0 24 24" fill={saved ? "currentColor" : "none"} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5" aria-hidden="true">
+            <path d="M6 4.75A1.75 1.75 0 0 1 7.75 3h8.5A1.75 1.75 0 0 1 18 4.75V21l-6-4-6 4V4.75Z" />
+          </svg>
         </button>
       </div>
 
@@ -424,19 +450,26 @@ function TopFiveSection({ items, label }: { items: Movie[]; label: string }) {
 
   if (!uniqueItems.length) return null;
 
+  const scrollId = `top-five-${label.toLowerCase().replace(/\s+/g, "-")}`;
+
   return (
     <section className="mb-9 sm:mb-16">
-      <div className="mb-6 flex items-center gap-4">
-        <h2 className="text-3xl font-black uppercase sm:text-5xl">
-          TOP <span className="text-red-600">5</span>
-        </h2>
-        <div className="border-l border-white/20 pl-4 text-[9px] font-black uppercase leading-5 tracking-[3px] text-gray-400">
-          {label}<br />MOVIES DEKH
-          <p className="text-yellow-500">HIGHEST RATED</p>
+      <div className="mb-6 flex items-center justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-4">
+          <h2 className="shrink-0 text-3xl font-black uppercase sm:text-5xl">
+            TOP <span className="text-red-600">5</span>
+          </h2>
+          <div className="border-l border-white/20 pl-4 text-[9px] font-black uppercase leading-5 tracking-[3px] text-gray-400">
+            {label}
+            <br />
+            MOVIES DEKH
+            <p className="text-yellow-500">HIGHEST RATED</p>
+          </div>
         </div>
+        <ScrollArrows targetId={scrollId} />
       </div>
 
-      <div className="flex gap-3 overflow-x-auto scroll-smooth pb-4 sm:gap-5 [&::-webkit-scrollbar]:h-1.5 [&::-webkit-scrollbar-track]:bg-white/10 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-red-600 sm:pb-5">
+      <div id={scrollId} className="flex gap-3 overflow-x-auto scroll-smooth pb-4 sm:gap-5 [&::-webkit-scrollbar]:h-1.5 [&::-webkit-scrollbar-track]:bg-white/10 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-red-600 sm:pb-5">
         {uniqueItems.map((movie, index) => (
           <Link href={`/movie/${movie.slug}`} key={String(movie.id)} className="group relative flex w-[145px] shrink-0 items-end sm:w-[190px] md:w-[220px]">
             <span className="absolute -left-1 bottom-0 text-[105px] font-black leading-[0.8] text-transparent [-webkit-text-stroke:1px_#a91e32] sm:text-[140px]">
@@ -445,13 +478,7 @@ function TopFiveSection({ items, label }: { items: Movie[]; label: string }) {
             <div className="relative z-10 ml-9 w-full sm:ml-12">
               <div className="aspect-[2/3] overflow-hidden rounded-md bg-[#191919]">
                 {movie.poster && (
-                  <PosterImage
-                    src={movie.poster}
-                    alt={movie.title}
-                    loading="lazy"
-                    decoding="async"
-                    className="h-full w-full object-cover group-hover:scale-110"
-                  />
+                  <PosterImage src={movie.poster} alt={movie.title} loading="lazy" decoding="async" className="h-full w-full object-cover group-hover:scale-110" />
                 )}
               </div>
               <h3 className="mt-2 truncate text-xs font-bold">{movie.title}</h3>
@@ -463,7 +490,6 @@ function TopFiveSection({ items, label }: { items: Movie[]; label: string }) {
     </section>
   );
 }
-
 export default function Home() {
   const [movies, setMovies] = useState<Movie[]>([]);
   const [upcomingMovies, setUpcomingMovies] = useState<Movie[]>([]);
