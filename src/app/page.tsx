@@ -186,6 +186,8 @@ function PosterImage({
   alt,
   onLoad,
   onError,
+  loading = "lazy",
+  fetchPriority = "auto",
   ...props
 }: ImgHTMLAttributes<HTMLImageElement>) {
   const [loaded, setLoaded] = useState(false);
@@ -194,6 +196,9 @@ function PosterImage({
     <img
       {...props}
       alt={alt || ""}
+      loading={loading}
+      fetchPriority={fetchPriority}
+      decoding="async"
       onLoad={(event) => {
         setLoaded(true);
         onLoad?.(event);
@@ -202,13 +207,13 @@ function PosterImage({
         setLoaded(true);
         onError?.(event);
       }}
-      className={`${className} transition-[filter,opacity,transform] duration-700 ease-out ${
-        loaded ? "blur-0 opacity-100 scale-100" : "blur-md opacity-60 scale-[1.03]"
+      className={`${className} transition-opacity duration-300 ease-out ${
+        loaded ? "opacity-100" : "opacity-0"
       }`}
+      style={{ backgroundColor: "#1b1b1b", ...props.style }}
     />
   );
 }
-
 function BrandLogo({ onHomeClick }: { onHomeClick?: () => void }) {
   return (
     <Link
