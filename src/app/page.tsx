@@ -933,7 +933,7 @@ export default function Home() {
 
       {/* HEADER */}
       <header className="absolute left-0 top-0 z-40 w-full border-b border-white/[0.08] bg-[#050505]/75 backdrop-blur-xl">
-        <div className="mx-auto flex max-w-[1550px] items-center justify-between gap-4 px-5 py-4 md:px-10">
+        <div className="mx-auto flex max-w-[1550px] items-center justify-between gap-2 px-3 py-3 sm:gap-4 sm:px-5 sm:py-4 md:px-10">
           <BrandLogo onHomeClick={resetHome} />
 
           <nav className="hidden items-center gap-7 text-[10px] font-bold uppercase tracking-[1.5px] text-gray-300 md:flex">
@@ -943,7 +943,7 @@ export default function Home() {
             <Link href="/box-office" className="hover:text-red-500">Box Office Collection</Link>
           </nav>
 
-          <div className="flex items-center gap-3">
+          <div className="flex shrink-0 items-center gap-2 sm:gap-3">
             <button
               type="button"
               onClick={() => setMenuOpen(true)}
@@ -964,9 +964,7 @@ export default function Home() {
                 <circle cx="10.8" cy="10.8" r="6.8" /><path d="m16 16 5 5" />
               </svg>
             </button>
-            <Link href="/admin" className="rounded-md bg-red-600 px-4 py-3 text-[10px] font-black uppercase tracking-wider transition-colors hover:bg-red-700">
-              Admin
-            </Link>
+            
           </div>
         </div>
       </header>
@@ -1532,8 +1530,7 @@ export default function Home() {
         {!loading && movies.length === 0 && (
           <div className="mb-20 rounded-2xl border border-white/10 bg-[#121212] px-5 py-20 text-center">
             <h2 className="text-2xl font-black">WELCOME TO <span className="text-red-600">MOVIES DEKH</span></h2>
-            <p className="mt-3 text-sm text-gray-500">No released movies with release dates found. Check your Admin movie release dates.</p>
-            <Link href="/admin" className="mt-6 inline-block rounded bg-red-600 px-6 py-3 text-xs font-bold hover:bg-red-700">OPEN ADMIN</Link>
+            <p className="mt-3 text-sm text-gray-500">No movies are available right now. Please check back soon.</p>
           </div>
         )}
 
@@ -1557,5 +1554,8 @@ export default function Home() {
     </main>
   );
 }
+
+
+
 
 
