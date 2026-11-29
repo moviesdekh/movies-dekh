@@ -190,8 +190,6 @@ function PosterImage({
   fetchPriority = "auto",
   ...props
 }: ImgHTMLAttributes<HTMLImageElement>) {
-  const [loaded, setLoaded] = useState(false);
-
   return (
     <img
       {...props}
@@ -199,22 +197,13 @@ function PosterImage({
       loading={loading}
       fetchPriority={fetchPriority}
       decoding="async"
-      onLoad={(event) => {
-        setLoaded(true);
-        onLoad?.(event);
-      }}
-      onError={(event) => {
-        setLoaded(true);
-        onError?.(event);
-      }}
-      className={`${className} transition-opacity duration-300 ease-out ${
-        loaded ? "opacity-100" : "opacity-0"
-      }`}
+      onLoad={onLoad}
+      onError={onError}
+      className={className}
       style={{ backgroundColor: "#1b1b1b", ...props.style }}
     />
   );
-}
-function BrandLogo({ onHomeClick }: { onHomeClick?: () => void }) {
+}function BrandLogo({ onHomeClick }: { onHomeClick?: () => void }) {
   return (
     <Link
       href="/"
@@ -429,25 +418,44 @@ function MovieRow({
   subtitle,
   movies,
   id,
+  loading = false,
 }: {
   title: string;
   accent: string;
   subtitle?: string;
   movies: Movie[];
   id: string;
+  loading?: boolean;
 }) {
-  if (!movies.length) return null;
+  if (!loading && !movies.length) return null;
 
   return (
     <section className="mb-9 sm:mb-16">
       <SectionHeading title={title} accent={accent} subtitle={subtitle} id={id} />
-      <div id={id} className={rowStyle}>
-        {movies.map((movie, index) => <MovieCard key={movie.id} movie={movie} priority={index < 4} />)}
-      </div>
+
+      {loading ? (
+        <div aria-hidden="true" className={rowStyle}>
+          {Array.from({ length: 7 }).map((_, index) => (
+            <div
+              key={index}
+              className="w-[118px] shrink-0 sm:w-[170px] md:w-[190px]"
+            >
+              <div className="aspect-[2/3] skeleton-shimmer overflow-hidden rounded-xl border border-white/[0.06] bg-gradient-to-br from-[#202020] via-[#151515] to-[#202020]" />
+              <div className="mt-3 h-3 w-4/5 skeleton-shimmer rounded bg-white/10" />
+              <div className="mt-2 h-2 w-2/5 skeleton-shimmer rounded bg-white/[0.06]" />
+            </div>
+          ))}
+        </div>
+      ) : (
+        <div id={id} className={rowStyle}>
+          {movies.map((movie, index) => (
+            <MovieCard key={movie.id} movie={movie} priority={index < 4} />
+          ))}
+        </div>
+      )}
     </section>
   );
 }
-
 function TopFiveSection({ items, label }: { items: Movie[]; label: string }) {
   const uniqueItems = Array.from(
     new Map(items.map((movie) => [String(movie.id), movie])).values()
@@ -1229,7 +1237,7 @@ export default function Home() {
                 </>
               ) : searchLoading ? (
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                  {Array.from({ length: 8 }).map((_, index) => <div key={index} className="animate-pulse"><div className="aspect-[2/3] rounded-lg bg-white/10" /><div className="mt-2 h-3 rounded bg-white/10" /></div>)}
+                  {Array.from({ length: 8 }).map((_, index) => <div key={index} className="min-w-0"><div className="aspect-[2/3] skeleton-shimmer rounded-lg bg-white/10" /><div className="mt-2 h-3 skeleton-shimmer rounded bg-white/10" /></div>)}
                 </div>
               ) : searchResults.length > 0 ? (
                 <div className="space-y-2">
@@ -1342,14 +1350,14 @@ export default function Home() {
 
         <div className="relative mx-auto max-w-[1450px]">
           {loading ? (
-            <div className="grid animate-pulse items-center gap-7 rounded-2xl border border-white/10 bg-[#101010] p-5 sm:p-7 md:grid-cols-[300px_1fr]">
-              <div className="mx-auto aspect-[2/3] w-full max-w-[260px] rounded-xl bg-white/10" />
+            <div className="grid items-center gap-7 rounded-2xl border border-white/10 bg-[#101010] p-5 sm:p-7 md:grid-cols-[300px_1fr]">
+              <div className="mx-auto aspect-[2/3] w-full max-w-[260px] skeleton-shimmer rounded-xl bg-white/10" />
               <div className="space-y-5">
-                <div className="h-3 w-36 rounded bg-white/10" />
-                <div className="h-10 max-w-lg rounded bg-white/10" />
-                <div className="h-8 max-w-sm rounded bg-white/10" />
-                <div className="h-4 max-w-md rounded bg-white/10" />
-                <div className="h-12 w-40 rounded-lg bg-white/10" />
+                <div className="h-3 w-36 skeleton-shimmer rounded bg-white/10" />
+                <div className="h-10 max-w-lg skeleton-shimmer rounded bg-white/10" />
+                <div className="h-8 max-w-sm skeleton-shimmer rounded bg-white/10" />
+                <div className="h-4 max-w-md skeleton-shimmer rounded bg-white/10" />
+                <div className="h-12 w-40 skeleton-shimmer rounded-lg bg-white/10" />
               </div>
             </div>
           ) : featuredMovie ? (
@@ -1507,11 +1515,11 @@ export default function Home() {
 
         {!selectedPlatform && !filtersActive && (
           <>
-            <MovieRow id="latest-movies" title="Latest" accent="Movies" subtitle="Latest release date first" movies={releasedMovies.filter((movie) => !isWebSeries(movie)).slice(0, 10)} />
-            <MovieRow id="latest-series" title="Latest" accent="Web Series" subtitle="Latest release date first" movies={releasedWebSeries.slice(0, 10)} />
+            <MovieRow loading={loading} id="latest-movies" title="Latest" accent="Movies" subtitle="Latest release date first" movies={releasedMovies.filter((movie) => !isWebSeries(movie)).slice(0, 10)} />
+            <MovieRow loading={loading} id="latest-series" title="Latest" accent="Web Series" subtitle="Latest release date first" movies={releasedWebSeries.slice(0, 10)} />
             <TopFiveSection items={topFiveMovies} label="Movies" />
             <TopFiveSection items={topFiveWebSeries} label="Web Series" />
-            <MovieRow id="trending-movies" title="Top Rated" accent="Movies" subtitle="Highest rated movies first" movies={trendingMovies.slice(0, 10)} />
+            <MovieRow loading={loading} id="trending-movies" title="Top Rated" accent="Movies" subtitle="Highest rated movies first" movies={trendingMovies.slice(0, 10)} />
 
             <MovieRow id="holiday-romcoms" title="Holiday" accent="RomComs" subtitle="Romance and comedy picks" movies={holidayRomComs} />
             <MovieRow id="highly-rated-free" title="Watch Highly Rated" accent="Movies & Shows for Free" subtitle="Free-to-watch titles rated 7 and above" movies={highlyRatedFreeTitles} />
