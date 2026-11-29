@@ -40,7 +40,7 @@ const WATCHLIST_KEY = "movies-dekh-watchlist";
 const WATCHLIST_EVENT = "movies-dekh-watchlist-change";
 const platforms = ["Netflix", "Prime Video", "JioHotstar", "ZEE5", "SonyLIV"];
 
-const columns = "*";
+const columns = "id,title,slug,year,category,content_type,poster,rating,platforms,genre,language,release_date,created_at,trailer_url,box_office_india_net,box_office_india_gross,box_office_worldwide,box_office_budget,box_office_status";
 
 const rowStyle =
   "flex gap-3 overflow-x-auto scroll-smooth pb-4 sm:gap-4 sm:pb-5 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden";
@@ -501,7 +501,6 @@ export default function Home() {
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [hasMore, setHasMore] = useState(true);
-  const [totalMovies, setTotalMovies] = useState(0);
   const [currentDate, setCurrentDate] = useState("");
 
   useEffect(() => {
@@ -540,7 +539,7 @@ export default function Home() {
 
     const { data, error, count } = await supabase
       .from("movies")
-      .select(columns, { count: "exact" })
+      .select(columns)
       .not("release_date", "is", null)
       .lte("release_date", getToday())
       .order("release_date", { ascending: false })
@@ -550,13 +549,11 @@ export default function Home() {
     if (error) {
       console.error("Homepage movies error:", error.message);
       setMovies([]);
-      setTotalMovies(0);
       setHasMore(false);
     } else {
       const result = (data || []) as Movie[];
       setMovies(result);
-      setTotalMovies(count || 0);
-      setHasMore(result.length < (count || 0));
+      setHasMore(result.length === PAGE_SIZE);
     }
 
     setLoading(false);
@@ -586,13 +583,13 @@ export default function Home() {
       } else {
         const result = (data || []) as Movie[];
         setMovies((previous) => [...previous, ...result]);
-        setHasMore(from + result.length < totalMovies);
+        setHasMore(result.length === PAGE_SIZE);
       }
     } finally {
       loadingMoreRef.current = false;
       setLoadingMore(false);
     }
-  }, [movies.length, hasMore, loading, totalMovies]);
+  }, [movies.length, hasMore, loading]);
 
   const fetchUpcomingMovies = useCallback(async () => {
     const { data, error } = await supabase
