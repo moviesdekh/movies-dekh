@@ -12,17 +12,13 @@ const nosifer = Nosifer({
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://moviesdekh.com"),
-
   title: {
     default: "MOVIES DEKH - Movies, Web Series & Box Office News",
     template: "%s | MOVIES DEKH",
   },
-
   description:
     "Discover the latest movies, web series, movie reviews, ratings, streaming platforms, box office collections and entertainment news on MOVIES DEKH.",
-
   applicationName: "MOVIES DEKH",
-
   keywords: [
     "MOVIES DEKH",
     "Latest Movies",
@@ -35,14 +31,11 @@ export const metadata: Metadata = {
     "Movie Ratings",
     "Upcoming Movies",
   ],
-
   authors: [{ name: "MOVIES DEKH" }],
   publisher: "MOVIES DEKH",
-
   alternates: {
     canonical: "/",
   },
-
   openGraph: {
     type: "website",
     locale: "en_IN",
@@ -52,14 +45,12 @@ export const metadata: Metadata = {
     description:
       "Discover movies, web series, reviews, ratings, streaming platforms and the latest box office news.",
   },
-
   twitter: {
     card: "summary_large_image",
     title: "MOVIES DEKH - Movies, Web Series & Box Office News",
     description:
       "Discover movies, web series, reviews, ratings, streaming platforms and the latest box office news.",
   },
-
   robots: {
     index: true,
     follow: true,
