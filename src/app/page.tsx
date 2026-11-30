@@ -35,7 +35,7 @@ type Movie = {
   box_office_status?: string | null;
 };
 
-const PAGE_SIZE = 40;
+const PAGE_SIZE = 1000;
 const WATCHLIST_KEY = "movies-dekh-watchlist";
 const WATCHLIST_EVENT = "movies-dekh-watchlist-change";
 const platforms = ["Netflix", "Prime Video", "JioHotstar", "ZEE5", "SonyLIV"];
@@ -78,6 +78,25 @@ function formatRating(value?: string | number | null) {
 
 function sortByRating(a: Movie, b: Movie) {
   return ratingNumber(b.rating) - ratingNumber(a.rating);
+}
+
+// Stable daily shuffle: same category stays consistent all day in India,
+// then receives a new order on the next Indian calendar day.
+function dailyMovieScore(movie: Movie, day: string, category: string) {
+  const value = `${day}|${category}|${movie.id}`;
+  let hash = 2166136261;
+  for (let index = 0; index < value.length; index += 1) {
+    hash ^= value.charCodeAt(index);
+    hash = Math.imul(hash, 16777619);
+  }
+  return hash >>> 0;
+}
+
+function dailyRotate(items: Movie[], day: string, category: string) {
+  return [...items].sort((a, b) => {
+    const scoreDifference = dailyMovieScore(a, day, category) - dailyMovieScore(b, day, category);
+    return scoreDifference || String(a.id).localeCompare(String(b.id));
+  });
 }
 
 function movieSearchText(movie: Movie) {
@@ -709,34 +728,14 @@ export default function Home() {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [searchOpen]);
 
+  // Database results are already ordered by release_date (newest first).
   const releasedMovies = useMemo(() => movies.filter((movie) => !isWebSeries(movie)), [movies]);
   const releasedWebSeries = useMemo(() => movies.filter(isWebSeries), [movies]);
-  const featuredMovie = releasedMovies[0] || releasedWebSeries[0];
+  const featuredMovie = movies[0];
 
   const topFiveMovies = useMemo(() => [...releasedMovies].sort(sortByRating).slice(0, 5), [releasedMovies]);
   const topFiveWebSeries = useMemo(() => [...releasedWebSeries].sort(sortByRating).slice(0, 5), [releasedWebSeries]);
   const trendingMovies = useMemo(() => [...releasedMovies].sort(sortByRating).slice(0, 12), [releasedMovies]);
-
-  const holidayRomComs = useMemo(
-    () => movies.filter((movie) =>
-      hasAnyTerm(movie, ["romantic comedy", "rom-com", "romcom"]) ||
-      (hasAnyTerm(movie, ["romance"]) && hasAnyTerm(movie, ["comedy"]))
-    ).slice(0, 10),
-    [movies]
-  );
-
-  const freeTitles = useMemo(
-    () => movies.filter(isFreeToWatch).sort(sortByRating).slice(0, 10),
-    [movies]
-  );
-
-  const highlyRatedFreeTitles = useMemo(
-    () => movies
-      .filter((movie) => isFreeToWatch(movie) && ratingNumber(movie.rating) >= 7)
-      .sort(sortByRating)
-      .slice(0, 10),
-    [movies]
-  );
 
   const mostAnticipatedInTheaters = useMemo(() => {
     if (!currentDate) return [];
@@ -746,68 +745,62 @@ export default function Home() {
     const cutoffDate = cutoff.toISOString().slice(0, 10);
 
     return releasedMovies
-      .filter((movie) =>
-        Boolean(movie.release_date) &&
-        (movie.release_date || "") >= cutoffDate
-      )
+      .filter((movie) => Boolean(movie.release_date) && (movie.release_date || "") >= cutoffDate)
       .sort(sortByRating)
       .slice(0, 10);
   }, [releasedMovies, currentDate]);
 
-  const superheroMovies = useMemo(
-    () => releasedMovies
-      .filter((movie) => hasAnyTerm(movie, ["superhero", "super hero"]))
+  // Allocate genre rows from one shared pool so a movie appears in only one
+  // of these genre rows. The daily seed changes the selection every day.
+  const dailyGenreSections = useMemo(() => {
+    const usedIds = new Set<string>();
+    const pick = (category: string, candidates: Movie[]) => {
+      const selected = dailyRotate(candidates, currentDate, category)
+        .filter((movie) => !usedIds.has(String(movie.id)))
+        .slice(0, 10);
+      selected.forEach((movie) => usedIds.add(String(movie.id)));
+      return selected;
+    };
+
+    const holidayCandidates = movies.filter((movie) =>
+      hasAnyTerm(movie, ["romantic comedy", "rom-com", "romcom"]) ||
+      (hasAnyTerm(movie, ["romance"]) && hasAnyTerm(movie, ["comedy"]))
+    );
+
+    return {
+      holidayRomComs: pick("holiday-romcoms", holidayCandidates),
+      actionMovies: pick("action-movies", releasedMovies.filter((movie) => hasAnyTerm(movie, ["action"]))),
+      superheroMovies: pick("superhero-movies", releasedMovies.filter((movie) => hasAnyTerm(movie, ["superhero", "super hero"]))),
+      scienceFictionMovies: pick("science-fiction-movies", releasedMovies.filter((movie) => hasAnyTerm(movie, ["science fiction", "sci-fi", "sci fi"]))),
+      mysteryThrillerShows: pick("mystery-thriller-shows", releasedWebSeries.filter((movie) => hasAnyTerm(movie, ["mystery", "thriller", "suspense"]))),
+      horrorMovies: pick("horror-movies", releasedMovies.filter((movie) => hasAnyTerm(movie, ["horror"]))),
+      comedyMovies: pick("comedy-movies", releasedMovies.filter((movie) => hasAnyTerm(movie, ["comedy"]))),
+      crimeMovies: pick("crime-movies", releasedMovies.filter((movie) => hasAnyTerm(movie, ["crime"]))),
+    };
+  }, [movies, releasedMovies, releasedWebSeries, currentDate]);
+
+  const { holidayRomComs, actionMovies, superheroMovies, scienceFictionMovies,
+    mysteryThrillerShows, horrorMovies, comedyMovies, crimeMovies } = dailyGenreSections;
+
+  const highlyRatedFreeTitles = useMemo(
+    () => movies
+      .filter((movie) => isFreeToWatch(movie) && ratingNumber(movie.rating) >= 7)
       .sort(sortByRating)
       .slice(0, 10),
-    [releasedMovies]
+    [movies]
   );
 
-  const scienceFictionMovies = useMemo(
-    () => releasedMovies
-      .filter((movie) => hasAnyTerm(movie, ["science fiction", "sci-fi", "sci fi"]))
-      .sort(sortByRating)
-      .slice(0, 10),
-    [releasedMovies]
+  const highlyRatedFreeIds = useMemo(
+    () => new Set(highlyRatedFreeTitles.map((movie) => String(movie.id))),
+    [highlyRatedFreeTitles]
   );
 
-  const mysteryThrillerShows = useMemo(
-    () => releasedWebSeries
-      .filter((movie) => hasAnyTerm(movie, ["mystery", "thriller", "suspense"]))
+  const freeTitles = useMemo(
+    () => movies
+      .filter((movie) => isFreeToWatch(movie) && !highlyRatedFreeIds.has(String(movie.id)))
       .sort(sortByRating)
       .slice(0, 10),
-    [releasedWebSeries]
-  );
-
-  const actionMovies = useMemo(
-    () => releasedMovies
-      .filter((movie) => hasAnyTerm(movie, ["action"]))
-      .sort(sortByRating)
-      .slice(0, 10),
-    [releasedMovies]
-  );
-
-  const horrorMovies = useMemo(
-    () => releasedMovies
-      .filter((movie) => hasAnyTerm(movie, ["horror"]))
-      .sort(sortByRating)
-      .slice(0, 10),
-    [releasedMovies]
-  );
-
-  const comedyMovies = useMemo(
-    () => releasedMovies
-      .filter((movie) => hasAnyTerm(movie, ["comedy"]))
-      .sort(sortByRating)
-      .slice(0, 10),
-    [releasedMovies]
-  );
-
-  const crimeMovies = useMemo(
-    () => releasedMovies
-      .filter((movie) => hasAnyTerm(movie, ["crime"]))
-      .sort(sortByRating)
-      .slice(0, 10),
-    [releasedMovies]
+    [movies, highlyRatedFreeIds]
   );
 
   const watchlistMovies = useMemo(
@@ -894,9 +887,9 @@ export default function Home() {
   }
 
   function platformMovies(platform: string) {
-    return movies.filter((movie) =>
-      movie.platforms?.some((name) => name.toLowerCase() === platform.toLowerCase())
-    ).slice(0, 10);
+    return movies
+      .filter((movie) => movie.platforms?.some((name) => name.toLowerCase() === platform.toLowerCase()))
+      .slice(0, 10);
   }
 
   const selectStyle =
@@ -1523,17 +1516,17 @@ export default function Home() {
             <TopFiveSection items={topFiveWebSeries} label="Web Series" />
             <MovieRow loading={loading} id="trending-movies" title="Top Rated" accent="Movies" subtitle="Highest rated movies first" movies={trendingMovies.slice(0, 10)} />
 
-            <MovieRow loading={loading} id="holiday-romcoms" priorityCount={7} title="Holiday" accent="RomComs" subtitle="Romance and comedy picks" movies={holidayRomComs} />
+            <MovieRow loading={loading} id="holiday-romcoms" priorityCount={7} title="Holiday" accent="RomComs" subtitle="Daily rotating romance and comedy picks" movies={holidayRomComs} />
             <MovieRow id="highly-rated-free" title="Watch Highly Rated" accent="Movies & Shows for Free" subtitle="Free-to-watch titles rated 7 and above" movies={highlyRatedFreeTitles} />
             <MovieRow id="free-movies-shows" title="Free Movies &" accent="Shows to Watch" subtitle="Titles listed on free streaming services" movies={freeTitles} />
             <MovieRow id="anticipated-theaters" title="Most Anticipated" accent="Movies in Theaters Right Now" subtitle="Recent releases, sorted by rating" movies={mostAnticipatedInTheaters} />
-            <MovieRow loading={loading} id="action-movies" priorityCount={7} title="Top" accent="Action Movies" subtitle="Action genre movies" movies={actionMovies} />
+            <MovieRow loading={loading} id="action-movies" priorityCount={7} title="Top" accent="Action Movies" subtitle="Daily rotating action picks" movies={actionMovies} />
             <MovieRow id="superhero-movies" title="Superhero" accent="Movies" subtitle="Comic book and superhero picks" movies={superheroMovies} />
-            <MovieRow loading={loading} id="science-fiction-movies" priorityCount={7} title="Top" accent="Science-Fiction Movies" subtitle="Science fiction picks" movies={scienceFictionMovies} />
-            <MovieRow id="mystery-thriller-shows" title="Top Mystery &" accent="Thriller Shows" subtitle="Mystery, thriller and suspense series" movies={mysteryThrillerShows} />
-            <MovieRow id="horror-movies" title="Top Horror" accent="Movies" subtitle="Horror picks" movies={horrorMovies} />
-            <MovieRow id="comedy-movies" title="Top Comedy" accent="Movies" subtitle="Comedy picks" movies={comedyMovies} />
-            <MovieRow loading={loading} id="crime-movies" priorityCount={7} title="Top Crime" accent="Movies" subtitle="Crime and gangster picks" movies={crimeMovies} />
+            <MovieRow loading={loading} id="science-fiction-movies" priorityCount={7} title="Top" accent="Science-Fiction Movies" subtitle="Daily rotating science fiction picks" movies={scienceFictionMovies} />
+            <MovieRow id="mystery-thriller-shows" title="Top Mystery &" accent="Thriller Shows" subtitle="Daily rotating mystery and thriller series" movies={mysteryThrillerShows} />
+            <MovieRow id="horror-movies" title="Top Horror" accent="Movies" subtitle="Daily rotating horror picks" movies={horrorMovies} />
+            <MovieRow id="comedy-movies" title="Top Comedy" accent="Movies" subtitle="Daily rotating comedy picks" movies={comedyMovies} />
+            <MovieRow loading={loading} id="crime-movies" priorityCount={7} title="Top Crime" accent="Movies" subtitle="Daily rotating crime picks" movies={crimeMovies} />
 
             {platforms.map((platform, index) => (
               <MovieRow
