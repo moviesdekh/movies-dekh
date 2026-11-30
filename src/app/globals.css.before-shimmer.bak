@@ -1,0 +1,96 @@
+
+@import url('https://fonts.googleapis.com/css2?family=Nosifer&display=swap');
+@import "tailwindcss";
+
+:root {
+  --background: #080d18;
+  --foreground: #ffffff;
+  --accent: #e50914;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  width: 100%;
+  max-width: 100%;
+  scroll-behavior: smooth;
+  overflow-x: hidden;
+}
+
+body {
+  margin: 0;
+  width: 100%;
+  max-width: 100%;
+  min-height: 100vh;
+  overflow-x: hidden;
+  background: var(--background);
+  color: var(--foreground);
+  font-family: Arial, Helvetica, sans-serif;
+}
+
+button,
+input {
+  font: inherit;
+}
+
+.movie-logo {
+  font-family: 'Nosifer', cursive;
+  font-weight: 900;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  text-shadow: 0 3px 15px rgba(229, 9, 20, 0.65);
+}
+
+.movie-scroll {
+  scrollbar-width: none;
+}
+
+.movie-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+.movie-card {
+  transition: transform 0.25s ease;
+}
+
+.movie-card:hover {
+  transform: translateY(-6px);
+}
+
+::selection {
+  background: #e50914;
+  color: white;
+}
+
+/* ========================================
+   HORIZONTAL OVERFLOW PROTECTION
+======================================== */
+
+img,
+video,
+iframe {
+  max-width: 100%;
+}
+
+input,
+textarea,
+select {
+  max-width: 100%;
+}
+
+@media (max-width: 640px) {
+  html,
+  body {
+    overflow-x: hidden;
+  }
+
+  .movie-logo {
+    letter-spacing: 0;
+  }
+
+  .movie-card:hover {
+    transform: none;
+  }
+}
