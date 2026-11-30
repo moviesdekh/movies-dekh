@@ -2,6 +2,7 @@
 import type { Metadata } from "next";
 import { Nosifer } from "next/font/google";
 import { Analytics } from "@vercel/analytics/next";
+import Script from "next/script";
 import "./globals.css";
 
 const nosifer = Nosifer({
@@ -71,6 +72,24 @@ export default function RootLayout({
       <body
         className={`${nosifer.variable} min-h-screen bg-[#080d18] text-white`}
       >
+        <Script
+          id="google-analytics-init"
+          strategy="afterInteractive"
+        >
+          {`
+            window.dataLayer = window.dataLayer || [];
+            function gtag(){window.dataLayer.push(arguments);}
+            window.gtag = gtag;
+            gtag('js', new Date());
+            gtag('config', 'G-VVYKZJFG9C');
+          `}
+        </Script>
+
+        <Script
+          src="https://www.googletagmanager.com/gtag/js?id=G-VVYKZJFG9C"
+          strategy="afterInteractive"
+        />
+
         {children}
         <Analytics />
       </body>
