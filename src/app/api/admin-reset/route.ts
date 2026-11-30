@@ -4,18 +4,37 @@ import { createClient } from "@supabase/supabase-js";
 
 export async function POST(request: NextRequest) {
   try {
-    const { secret, password } = await request.json();
+    const resetSecret = process.env.ADMIN_RESET_SECRET;
 
-    if (secret !== process.env.ADMIN_RESET_SECRET) {
+    // Secret missing ho ya galat ho to request reject karo
+    if (!resetSecret) {
       return NextResponse.json(
-        { error: "Reset Secret galat hai." },
+        { error: "Password reset is not configured." },
+        { status: 503 }
+      );
+    }
+
+    const body = await request.json();
+    const { secret, password } = body;
+
+    if (
+      typeof secret !== "string" ||
+      secret.length === 0 ||
+      secret !== resetSecret
+    ) {
+      return NextResponse.json(
+        { error: "Unauthorized" },
         { status: 401 }
       );
     }
 
-    if (!password || password.length < 8) {
+    if (
+      typeof password !== "string" ||
+      password.length < 8 ||
+      password.length > 128
+    ) {
       return NextResponse.json(
-        { error: "Password minimum 8 characters ka hona chahiye." },
+        { error: "Password 8 se 128 characters ke beech hona chahiye." },
         { status: 400 }
       );
     }
@@ -25,7 +44,7 @@ export async function POST(request: NextRequest) {
 
     if (!supabaseUrl || !serviceKey) {
       return NextResponse.json(
-        { error: "Supabase server credentials missing hain." },
+        { error: "Server credentials missing hain." },
         { status: 500 }
       );
     }
@@ -39,7 +58,7 @@ export async function POST(request: NextRequest) {
 
     if (error) {
       return NextResponse.json(
-        { error: error.message },
+        { error: "Password reset failed." },
         { status: 400 }
       );
     }
