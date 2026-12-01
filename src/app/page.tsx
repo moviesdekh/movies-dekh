@@ -28,11 +28,6 @@ type Movie = {
   release_date?: string | null;
   created_at?: string | null;
   trailer_url?: string | null;
-  box_office_india_net?: number | string | null;
-  box_office_india_gross?: number | string | null;
-  box_office_worldwide?: number | string | null;
-  box_office_budget?: number | string | null;
-  box_office_status?: string | null;
 };
 
 const PAGE_SIZE = 1000;
@@ -40,7 +35,7 @@ const WATCHLIST_KEY = "movies-dekh-watchlist";
 const WATCHLIST_EVENT = "movies-dekh-watchlist-change";
 const platforms = ["Netflix", "Prime Video", "JioHotstar", "ZEE5", "SonyLIV"];
 
-const columns = "id,title,slug,year,category,content_type,poster,rating,platforms,genre,language,release_date,created_at,trailer_url,box_office_india_net,box_office_india_gross,box_office_worldwide,box_office_budget,box_office_status";
+const columns = "id,title,slug,year,category,content_type,poster,rating,platforms,genre,language,release_date,created_at,trailer_url";
 
 const rowStyle =
   "flex gap-3 overflow-x-auto scroll-smooth pb-4 sm:gap-4 sm:pb-5 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden";

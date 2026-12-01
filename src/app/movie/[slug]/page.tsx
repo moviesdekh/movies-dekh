@@ -227,9 +227,13 @@ export default async function MovieDetails({
 
   if (!movie) notFound();
 
-  // DAILY BOX OFFICE TRACKER DATA
-  const { data: dailyBoxOfficeRows, error: dailyBoxOfficeError } =
-    await supabaseAdmin
+  // Load independent movie-page data queries in parallel.
+  const [
+    dailyBoxOfficeResult,
+    boxOfficeArticleResult,
+    relatedMoviesResult,
+  ] = await Promise.all([
+    supabaseAdmin
       .from("box_office_daily")
       .select(`
         id,
@@ -246,7 +250,38 @@ export default async function MovieDetails({
       .eq("movie_id", movie.id)
       .order("collection_date", { ascending: false })
       .order("fetched_at", { ascending: false })
-      .limit(10);
+      .limit(10),
+
+    supabase
+      .from("box_office_articles")
+      .select(
+        "headline_hi, headline_en, headline, article_content_hi, article_content_en, article_content, content, release_year"
+      )
+      .eq("movie_id", movie.id)
+      .eq("status", "PUBLISHED")
+      .order("updated_at", { ascending: false })
+      .limit(1)
+      .maybeSingle(),
+
+    supabase
+      .from("movies")
+      .select("id, title, slug, poster, year, rating")
+      .neq("slug", slug)
+      .order("id", { ascending: false })
+      .limit(8),
+  ]);
+
+  const {
+    data: dailyBoxOfficeRows,
+    error: dailyBoxOfficeError,
+  } = dailyBoxOfficeResult;
+
+  const {
+    data: boxOfficeArticle,
+    error: articleError,
+  } = boxOfficeArticleResult;
+
+  const { data: allMovies } = relatedMoviesResult;
 
   if (dailyBoxOfficeError) {
     console.error(
@@ -257,29 +292,9 @@ export default async function MovieDetails({
 
   const latestDailyBoxOffice = dailyBoxOfficeRows?.[0] || null;
 
-  // BOX OFFICE ARTICLE: Only published article will appear publicly.
-  const { data: boxOfficeArticle, error: articleError } = await supabase
-    .from("box_office_articles")
-    .select(
-      "headline_hi, headline_en, headline, article_content_hi, article_content_en, article_content, content, release_year"
-    )
-    .eq("movie_id", movie.id)
-    .eq("status", "PUBLISHED")
-    .order("updated_at", { ascending: false })
-    .limit(1)
-    .maybeSingle();
-
   if (articleError) {
     console.error("Box Office Article Error:", articleError.message);
   }
-
-  const { data: allMovies } = await supabase
-    .from("movies")
-    .select("id, title, slug, poster, year, rating")
-    .neq("slug", slug)
-    .order("id", { ascending: false })
-    .limit(8);
-
   // SCREENSHOTS
   const screenshots: string[] = Array.isArray(movie.screenshots)
     ? movie.screenshots.filter(

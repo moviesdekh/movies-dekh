@@ -4,6 +4,7 @@ import { Nosifer } from "next/font/google";
 import { Analytics } from "@vercel/analytics/next";
 import Script from "next/script";
 import "./globals.css";
+import NavigationProgress from "./NavigationProgress";
 
 const nosifer = Nosifer({
   weight: "400",
@@ -90,6 +91,7 @@ export default function RootLayout({
           strategy="afterInteractive"
         />
 
+        <NavigationProgress />
         {children}
         <Analytics />
       </body>
