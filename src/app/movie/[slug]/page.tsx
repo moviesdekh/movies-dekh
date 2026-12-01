@@ -873,7 +873,7 @@ export default async function MovieDetails({
           </p>
 
           {watchLinks.length > 0 ? (
-            <div className="mt-7 flex flex-wrap gap-3">
+            <div className="mt-7 flex flex-wrap justify-center gap-3">
               {watchLinks.map((item) => (
                 <a
                   key={item.name}
