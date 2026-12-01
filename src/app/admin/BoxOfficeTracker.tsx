@@ -314,7 +314,8 @@ export default function BoxOfficeTracker({ movies }: { movies: Movie[] }) {
 
   async function fetchMovie(
     movie: Movie,
-    accessToken: string
+    accessToken: string,
+    bulkMode = false
   ): Promise<FetchResponse> {
     const response = await fetch("/api/box-office-tracker/fetch", {
       method: "POST",
@@ -324,6 +325,7 @@ export default function BoxOfficeTracker({ movies }: { movies: Movie[] }) {
       },
       body: JSON.stringify({
         movieId: movie.id,
+        ...(bulkMode ? { bulkMode: true } : {}),
       }),
     });
 
@@ -515,7 +517,7 @@ export default function BoxOfficeTracker({ movies }: { movies: Movie[] }) {
 
         for (let attempt = 0; attempt <= maxRateLimitRetries; attempt++) {
           try {
-            result = await fetchMovie(movie, accessToken);
+            result = await fetchMovie(movie, accessToken, true);
             finalError = null;
             break;
           } catch (error) {

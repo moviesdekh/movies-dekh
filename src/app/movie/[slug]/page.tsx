@@ -318,26 +318,40 @@ export default async function MovieDetails({
     ? movie.platforms
     : [];
 
-  const watchLinks = availablePlatforms
-    .map((platform: string) => {
-      const savedLink = savedLinks.find(
-        (item) =>
-          item.name?.toLowerCase() === platform.toLowerCase() &&
-          typeof item.url === "string" &&
-          isValidHttpUrl(item.url)
-      );
+  const directWatchLinks = savedLinks
+    .filter(
+      (item) =>
+        item &&
+        typeof item.name === "string" &&
+        item.name.trim() &&
+        typeof item.url === "string" &&
+        isValidHttpUrl(item.url.trim())
+    )
+    .map((item) => ({
+      name: item.name.trim(),
+      label: item.label?.trim() || "WATCH NOW",
+      url: item.url.trim(),
+    }));
 
-      const url =
-        savedLink?.url || getOfficialSearchUrl(platform, movie.title);
+  const directPlatformNames = new Set(
+    directWatchLinks.map((item) => item.name.toLowerCase())
+  );
 
-      return {
-        name: platform,
-        label:
-          savedLink?.label || `FIND ON ${platform.toUpperCase()}`,
-        url,
-      };
-    })
+  const fallbackWatchLinks = availablePlatforms
+    .filter(
+      (platform) =>
+        typeof platform === "string" &&
+        platform.trim() &&
+        !directPlatformNames.has(platform.trim().toLowerCase())
+    )
+    .map((platform) => ({
+      name: platform.trim(),
+      label: `FIND ON ${platform.trim().toUpperCase()}`,
+      url: getOfficialSearchUrl(platform.trim(), movie.title),
+    }))
     .filter((item) => item.url && isValidHttpUrl(item.url));
+
+  const watchLinks = [...directWatchLinks, ...fallbackWatchLinks];
 
   // POSTER AND BACKDROP
   const posterIsValid =
@@ -689,6 +703,43 @@ export default async function MovieDetails({
         )}
       </section>
 
+      {/* MANUAL BOX OFFICE FINANCIAL REPORT */}
+      {(
+        movie.box_office_india_net != null ||
+        movie.box_office_india_gross != null ||
+        movie.box_office_worldwide != null ||
+        movie.box_office_budget != null ||
+        movie.box_office_status
+      ) && (
+        <section className="mx-auto mt-14 max-w-7xl px-4 sm:px-6">
+          <SectionTitle
+            eyebrow="Movie financial performance"
+            title="Box Office Collection & Report"
+          />
+          <div className="grid grid-cols-2 gap-4 rounded-2xl border border-white/10 bg-[#121212] p-6 sm:grid-cols-3 lg:grid-cols-5">
+            <InfoItem
+              label="India Net"
+              value={formatCollection(movie.box_office_india_net)}
+            />
+            <InfoItem
+              label="India Gross"
+              value={formatCollection(movie.box_office_india_gross)}
+            />
+            <InfoItem
+              label="Worldwide Collection"
+              value={formatCollection(movie.box_office_worldwide)}
+            />
+            <InfoItem
+              label="Budget"
+              value={formatCollection(movie.box_office_budget)}
+            />
+            <InfoItem
+              label="Box Office Verdict"
+              value={movie.box_office_status || "Not added"}
+            />
+          </div>
+        </section>
+      )}
       {/* BOX OFFICE ARTICLE */}
       {boxOfficeArticle && (
         <BoxOfficeArticle

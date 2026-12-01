@@ -389,11 +389,54 @@ async function searchSacnilkMovieUrls(movie: Movie): Promise<string[]> {
 
   return [...new Set(urls)];
 }
+async function searchSacnilkMovieUrlsForBulk(
+  movie: Movie
+): Promise<string[]> {
+  const searchUrl = `https://www.sacnilk.com/search?q=${encodeURIComponent(movie.title)}`;
+  let html: string;
+
+  try {
+    html = await fetchPageWithRetry(searchUrl);
+  } catch (error) {
+    if (error instanceof SacnilkRateLimitError) throw error;
+    console.warn("Bulk Sacnilk search failed:", movie.title, error);
+    return [];
+  }
+
+  const urls: string[] = [];
+  const anchorPattern =
+    /<a\b[^>]*href=["']([^"']*\/movie\/[^"']*)["'][^>]*>([\s\S]*?)<\/a>/gi;
+
+  let match: RegExpExecArray | null;
+
+  while ((match = anchorPattern.exec(html)) !== null) {
+    const linkTitle = cleanText(match[2]);
+    if (!titleMatches(linkTitle, movie.title)) continue;
+
+    try {
+      const parsedUrl = new URL(cleanText(match[1]), "https://www.sacnilk.com");
+      if (
+        parsedUrl.protocol === "https:" &&
+        ["www.sacnilk.com", "sacnilk.com"].includes(parsedUrl.hostname) &&
+        parsedUrl.pathname.startsWith("/movie/")
+      ) {
+        urls.push(parsedUrl.toString());
+      }
+    } catch {
+      continue;
+    }
+  }
+
+  return [...new Set(urls)];
+}
 async function findAndFetchMovie(
   movie: Movie,
-  savedUrl: string | null
+  savedUrl: string | null,
+  bulkMode = false
 ): Promise<{ result: BoxOfficeResult; sourceUrl: string }> {
-  const discoveredUrls = await searchSacnilkMovieUrls(movie);
+  const discoveredUrls = bulkMode
+    ? await searchSacnilkMovieUrlsForBulk(movie)
+    : await searchSacnilkMovieUrls(movie);
 
   const urls = [
     ...(savedUrl ? [savedUrl] : []),
@@ -538,6 +581,7 @@ export async function POST(request: NextRequest) {
     const supabase = createClient(supabaseUrl, serviceKey);
     const body = await request.json().catch(() => ({}));
     const movieId = body.movieId ?? body.movie_id;
+    const bulkMode = body.bulkMode === true;
 
     if (!movieId) {
       return NextResponse.json(
@@ -587,7 +631,8 @@ export async function POST(request: NextRequest) {
 
     const { result, sourceUrl } = await findAndFetchMovie(
       movie as Movie,
-      (tracking as Tracking).source_movie_url
+      (tracking as Tracking).source_movie_url,
+      bulkMode
     );
 
     const fetchedAt = new Date().toISOString();

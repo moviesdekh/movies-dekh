@@ -34,6 +34,14 @@ type Movie = {
   box_office_budget: number | null;
   box_office_status: string | null;
   production_country: string | null;
+  content_type: string | null;
+  release_date: string | null;
+  backdrop: string | null;
+  tagline: string | null;
+  runtime: string | null;
+  certification: string | null;
+  production_companies: string | null;
+  platform_links: { name: string; label?: string; url: string }[] | null;
 };
 
 type ArticleForm = {
@@ -70,6 +78,14 @@ type TMDBDetails = {
   country: string;
   story: string;
   platforms: string[];
+  content_type: string;
+  release_date: string;
+  backdrop: string;
+  tagline: string;
+  runtime: string;
+  certification: string;
+  production_companies: string;
+  platform_links: { name: string; label?: string; url: string }[];
 };
 
 type AdminTab = "movie" | "boxoffice" | "article";
@@ -99,6 +115,14 @@ const emptyForm = {
   director: "",
   language: "",
   production_country: "",
+  content_type: "MOVIE",
+  release_date: "",
+  backdrop: "",
+  tagline: "",
+  runtime: "",
+  certification: "",
+  production_companies: "",
+  platform_links: "",
   quality: "",
   story: "",
   screenshots: "",
@@ -272,6 +296,13 @@ export default function AdminDashboard() {
         director: details.director || previous.director,
         language: details.language || previous.language,
         production_country: details.country || previous.production_country,
+        content_type: details.content_type || previous.content_type,
+        release_date: details.release_date || previous.release_date,
+        backdrop: details.backdrop || previous.backdrop,
+        tagline: details.tagline || previous.tagline,
+        runtime: details.runtime || previous.runtime,
+        certification: details.certification || previous.certification,
+        production_companies: details.production_companies || previous.production_companies,
         story: details.story || previous.story,
         platforms: details.platforms?.length
           ? details.platforms.join(", ")
@@ -321,6 +352,16 @@ export default function AdminDashboard() {
       director: movie.director || "",
       language: movie.language || "",
       production_country: movie.production_country || "",
+      content_type: movie.content_type || "MOVIE",
+      release_date: movie.release_date || "",
+      backdrop: movie.backdrop || "",
+      tagline: movie.tagline || "",
+      runtime: movie.runtime || "",
+      certification: movie.certification || "",
+      production_companies: movie.production_companies || "",
+      platform_links: Array.isArray(movie.platform_links)
+        ? movie.platform_links.map((item) => `${item.name} | ${item.label || "WATCH NOW"} | ${item.url}`).join("\n")
+        : "",
       quality: movie.quality || "",
       story: movie.story || "",
       screenshots: movie.screenshots?.join("\n") || "",
@@ -416,6 +457,15 @@ export default function AdminDashboard() {
     setMessage("");
 
     try {
+      const platformLinks = form.platform_links
+        .split("\n")
+        .map((line) => {
+          const [name = "", label = "", url = ""] = line.split("|").map((item) => item.trim());
+          return { name, label: label || "WATCH NOW", url };
+        })
+        .filter((item) => item.name && /^https?:\/\//i.test(item.url));
+      const platformNames = form.platforms.split(",").map((item) => item.trim()).filter(Boolean);
+      const allPlatforms = Array.from(new Set([...platformNames, ...platformLinks.map((item) => item.name)]));
       const movieData = {
         title: form.title.trim(),
         slug: makeSlug(form.slug || form.title),
@@ -427,14 +477,21 @@ export default function AdminDashboard() {
         director: form.director || null,
         language: form.language || null,
         production_country: form.production_country || null,
+        content_type: form.content_type || "MOVIE",
+        release_date: form.release_date || null,
+        backdrop: form.backdrop || null,
+        tagline: form.tagline || null,
+        runtime: form.runtime || null,
+        certification: form.certification || null,
+        production_companies: form.production_companies || null,
+        platform_links: platformLinks,
         quality: form.quality || null,
         story: form.story || null,
         screenshots: form.screenshots
           .split("\n").map((url) => url.trim()).filter(Boolean),
         trailer_url: form.trailer_url || null,
         viewing_url: form.viewing_url || null,
-        platforms: form.platforms
-          .split(",").map((item) => item.trim()).filter(Boolean),
+        platforms: allPlatforms,
         box_office_india_net: numberOrNull(form.box_office_india_net),
         box_office_india_gross: numberOrNull(form.box_office_india_gross),
         box_office_worldwide: numberOrNull(form.box_office_worldwide),
@@ -449,9 +506,15 @@ export default function AdminDashboard() {
         const result = await supabase
           .from("movies")
           .update(movieData)
-          .eq("id", editingId);
+          .eq("id", editingId)
+          .select("id")
+          .maybeSingle();
 
         movieError = result.error;
+
+        if (!movieError && !result.data) {
+          throw new Error("Movie update nahi hui. Supabase RLS policy ya Movie ID check karein.");
+        }
       } else {
         const result = await supabase
           .from("movies")
@@ -908,6 +971,52 @@ export default function AdminDashboard() {
                     <input name="platforms" value={form.platforms} onChange={updateField} placeholder="Netflix, Prime Video, JioHotstar, ZEE5, SonyLIV" className={inputClass} />
                   </div>
 
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <div>
+                      <label className="mb-2 block text-sm font-semibold">Content Type</label>
+                      <select name="content_type" value={form.content_type} onChange={updateField} className={inputClass}>
+                        <option value="MOVIE">Movie</option>
+                        <option value="TV_SHOW">TV Show</option>
+                        <option value="WEB_SERIES">Web Series</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="mb-2 block text-sm font-semibold">Release Date</label>
+                      <input type="date" name="release_date" value={form.release_date} onChange={updateField} className={inputClass} />
+                    </div>
+                    <div>
+                      <label className="mb-2 block text-sm font-semibold">Backdrop Image URL</label>
+                      <input name="backdrop" value={form.backdrop} onChange={updateField} placeholder="Backdrop URL" className={inputClass} />
+                    </div>
+                    <div>
+                      <label className="mb-2 block text-sm font-semibold">Tagline</label>
+                      <input name="tagline" value={form.tagline} onChange={updateField} placeholder="Movie tagline" className={inputClass} />
+                    </div>
+                    <div>
+                      <label className="mb-2 block text-sm font-semibold">Runtime (minutes)</label>
+                      <input name="runtime" value={form.runtime} onChange={updateField} placeholder="Example: 142" className={inputClass} />
+                    </div>
+                    <div>
+                      <label className="mb-2 block text-sm font-semibold">Certification</label>
+                      <input name="certification" value={form.certification} onChange={updateField} placeholder="U / UA 16+ / A" className={inputClass} />
+                    </div>
+                    <div className="sm:col-span-2">
+                      <label className="mb-2 block text-sm font-semibold">Production Companies</label>
+                      <input name="production_companies" value={form.production_companies} onChange={updateField} placeholder="Production company names" className={inputClass} />
+                    </div>
+                    <div className="sm:col-span-2">
+                      <label className="mb-2 block text-sm font-semibold">Direct OTT Links (One per line)</label>
+                      <textarea
+                        name="platform_links"
+                        value={form.platform_links}
+                        onChange={updateField}
+                        placeholder={"Netflix | WATCH NOW | https://www.netflix.com/title/...\nPrime Video | WATCH NOW | https://www.primevideo.com/detail/..."}
+                        rows={4}
+                        className={inputClass}
+                      />
+                      <p className="mt-2 text-xs text-zinc-500">Format: Platform Name | Button Label | Official URL</p>
+                    </div>
+                  </div>
                   <button
                     type="button"
                     onClick={() => setActiveTab("boxoffice")}
@@ -1061,6 +1170,52 @@ export default function AdminDashboard() {
                     </select>
                   </div>
 
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <div>
+                      <label className="mb-2 block text-sm font-semibold">Content Type</label>
+                      <select name="content_type" value={form.content_type} onChange={updateField} className={inputClass}>
+                        <option value="MOVIE">Movie</option>
+                        <option value="TV_SHOW">TV Show</option>
+                        <option value="WEB_SERIES">Web Series</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="mb-2 block text-sm font-semibold">Release Date</label>
+                      <input type="date" name="release_date" value={form.release_date} onChange={updateField} className={inputClass} />
+                    </div>
+                    <div>
+                      <label className="mb-2 block text-sm font-semibold">Backdrop Image URL</label>
+                      <input name="backdrop" value={form.backdrop} onChange={updateField} placeholder="Backdrop URL" className={inputClass} />
+                    </div>
+                    <div>
+                      <label className="mb-2 block text-sm font-semibold">Tagline</label>
+                      <input name="tagline" value={form.tagline} onChange={updateField} placeholder="Movie tagline" className={inputClass} />
+                    </div>
+                    <div>
+                      <label className="mb-2 block text-sm font-semibold">Runtime (minutes)</label>
+                      <input name="runtime" value={form.runtime} onChange={updateField} placeholder="Example: 142" className={inputClass} />
+                    </div>
+                    <div>
+                      <label className="mb-2 block text-sm font-semibold">Certification</label>
+                      <input name="certification" value={form.certification} onChange={updateField} placeholder="U / UA 16+ / A" className={inputClass} />
+                    </div>
+                    <div className="sm:col-span-2">
+                      <label className="mb-2 block text-sm font-semibold">Production Companies</label>
+                      <input name="production_companies" value={form.production_companies} onChange={updateField} placeholder="Production company names" className={inputClass} />
+                    </div>
+                    <div className="sm:col-span-2">
+                      <label className="mb-2 block text-sm font-semibold">Direct OTT Links (One per line)</label>
+                      <textarea
+                        name="platform_links"
+                        value={form.platform_links}
+                        onChange={updateField}
+                        placeholder={"Netflix | WATCH NOW | https://www.netflix.com/title/...\nPrime Video | WATCH NOW | https://www.primevideo.com/detail/..."}
+                        rows={4}
+                        className={inputClass}
+                      />
+                      <p className="mt-2 text-xs text-zinc-500">Format: Platform Name | Button Label | Official URL</p>
+                    </div>
+                  </div>
                   <button
                     type="button"
                     onClick={() => setActiveTab("boxoffice")}
