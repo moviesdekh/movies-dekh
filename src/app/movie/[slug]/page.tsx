@@ -353,6 +353,23 @@ export default async function MovieDetails({
 
   const watchLinks = [...directWatchLinks, ...fallbackWatchLinks];
 
+  const officialViewingUrl =
+    typeof movie.viewing_url === "string" &&
+    isValidHttpUrl(movie.viewing_url.trim())
+      ? movie.viewing_url.trim()
+      : "";
+
+  if (
+    officialViewingUrl &&
+    !watchLinks.some((item) => item.url === officialViewingUrl)
+  ) {
+    watchLinks.unshift({
+      name: availablePlatforms[0] || "Official Streaming",
+      label: "WATCH NOW",
+      url: officialViewingUrl,
+    });
+  }
+
   // POSTER AND BACKDROP
   const posterIsValid =
     typeof movie.poster === "string" && isValidHttpUrl(movie.poster);
