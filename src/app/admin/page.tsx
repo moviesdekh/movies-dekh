@@ -42,7 +42,7 @@ export default function AdminLogin() {
     const { error } = await supabase.auth.resetPasswordForEmail(
       email.trim(),
       {
-        redirectTo: `${window.location.origin}/admin/reset-password`,
+        redirectTo: `https://moviesdekh.com/admin/reset-password`,
       }
     );
 
@@ -115,4 +115,5 @@ export default function AdminLogin() {
     </main>
   );
 }
+
 
