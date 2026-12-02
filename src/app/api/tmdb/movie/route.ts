@@ -281,7 +281,7 @@ export async function POST(request: NextRequest) {
     );
 
     detailsUrl.searchParams.set("api_key", apiKey);
-    detailsUrl.searchParams.set("append_to_response", "credits,videos");
+    detailsUrl.searchParams.set("append_to_response", "credits,videos,images");
 
     const providersUrl = new URL(
       `${TMDB_BASE}/${mediaType}/${selected.id}/watch/providers`
@@ -430,13 +430,18 @@ export async function POST(request: NextRequest) {
       language: details.original_language || "",
       quality: "",
       story: details.overview || "",
-      screenshots: [],
+      screenshots: (details.images?.backdrops || [])
+        .filter((image: { file_path?: string }) => Boolean(image.file_path))
+        .slice(0, 8)
+        .map((image: { file_path: string }) =>
+          `https://image.tmdb.org/t/p/w1280${image.file_path}`
+        ),
 
       trailer_url: trailer?.key
         ? `https://www.youtube.com/watch?v=${trailer.key}`
         : "",
 
-      viewing_url: india?.link || "",
+      viewing_url: "",
       platforms,
 
       // यह तारीख Supabase में सेव होगी।

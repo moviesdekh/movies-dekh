@@ -392,8 +392,30 @@ export default async function MovieDetails({
 
   const movieType = movie.content_type || movie.category || "Movie";
 
+  const isSeries = /TV_SHOW|WEB_SERIES|TV SHOW|TV SERIES|SERIES/i.test(
+    String(movie.content_type || movie.category || "")
+  );
+
+  const structuredData = {
+    "@context": "https://schema.org",
+    "@type": isSeries ? "TVSeries" : "Movie",
+    name: movie.title,
+    url: `https://moviesdekh.com/movie/${movie.slug}`,
+    ...(movie.poster ? { image: movie.poster } : {}),
+    ...(movie.genre ? { genre: String(movie.genre).split(",").map((item: string) => item.trim()).filter(Boolean) } : {}),
+    ...(movie.language ? { inLanguage: movie.language } : {}),
+    ...(movie.release_date ? (isSeries ? { startDate: movie.release_date } : { datePublished: movie.release_date }) : {}),
+    ...(movie.story ? { description: String(movie.story).replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim().slice(0, 500) } : {}),
+  };
+
   return (
     <main className="min-h-screen overflow-hidden bg-[#080808] text-white">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify(structuredData).replace(/</g, "\\u003c"),
+        }}
+      />
       {/* HEADER */}
       <header className="sticky top-0 z-50 border-b border-white/10 bg-black/90 backdrop-blur-xl">
         <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-4 sm:px-6">
