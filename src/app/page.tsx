@@ -541,6 +541,7 @@ export default function Home() {
   }, []);
 
   const [menuOpen, setMenuOpen] = useState(false);
+  const [newsMenuOpen, setNewsMenuOpen] = useState(false);
 
   const [search, setSearch] = useState("");
   const [searchOpen, setSearchOpen] = useState(false);
@@ -968,7 +969,16 @@ export default function Home() {
             <Link href="/upcoming-movies" className="group relative py-2 transition-colors duration-300 hover:text-red-500">Upcoming<span className="absolute bottom-0 left-0 h-[2px] w-full origin-left scale-x-0 bg-red-500 transition-transform duration-300 group-hover:scale-x-100" /></Link>
             <Link href="/web-series" className="group relative py-2 transition-colors duration-300 hover:text-red-500">Web Series<span className="absolute bottom-0 left-0 h-[2px] w-full origin-left scale-x-0 bg-red-500 transition-transform duration-300 group-hover:scale-x-100" /></Link>
             <Link href="/box-office" className="group relative py-2 transition-colors duration-300 hover:text-red-500">Box Office<span className="absolute bottom-0 left-0 h-[2px] w-full origin-left scale-x-0 bg-red-500 transition-transform duration-300 group-hover:scale-x-100" /></Link>
-            <Link href="/box-office#latest-news" className="group relative py-2 transition-colors duration-300 hover:text-red-500">News<span className="absolute bottom-0 left-0 h-[2px] w-full origin-left scale-x-0 bg-red-500 transition-transform duration-300 group-hover:scale-x-100" /></Link>
+            <button
+              type="button"
+              onClick={() => setNewsMenuOpen((open) => !open)}
+              aria-expanded={newsMenuOpen}
+              aria-controls="news-category-menu"
+              className={`group relative py-2 transition-colors duration-300 hover:text-red-500 ${newsMenuOpen ? "text-red-500" : ""}`}
+            >
+              News
+              <span className={`absolute bottom-0 left-0 h-[2px] w-full origin-left bg-red-500 transition-transform duration-300 ${newsMenuOpen ? "scale-x-100" : "scale-x-0 group-hover:scale-x-100"}`} />
+            </button>
           </nav>
 
           <div className="flex shrink-0 items-center gap-2 sm:gap-3">
@@ -994,6 +1004,40 @@ export default function Home() {
             </button>
             
           </div>
+        </div>
+        <div
+          id="news-category-menu"
+          className={`overflow-hidden border-t border-white/[0.06] transition-[max-height,opacity] duration-500 ease-in-out ${
+            newsMenuOpen
+              ? "max-h-24 opacity-100"
+              : "pointer-events-none max-h-0 opacity-0"
+          }`}
+          aria-hidden={!newsMenuOpen}
+        >
+          <nav className="mx-auto flex max-w-[1550px] items-center justify-start gap-2 overflow-x-auto px-3 py-3 sm:justify-center sm:gap-3 sm:px-5 md:px-10 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
+            {[
+              "Bollywood",
+              "Hollywood",
+              "South Cinema",
+              "OTT News",
+              "Box Office",
+              "Upcoming Movies",
+            ].map((category) => (
+              <Link
+                key={category}
+                href={
+                  category === "Upcoming Movies"
+                    ? "/upcoming-movies"
+                    : "/box-office#latest-news"
+                }
+                onClick={() => setNewsMenuOpen(false)}
+                tabIndex={newsMenuOpen ? 0 : -1}
+                className="shrink-0 rounded-full border border-white/10 bg-white/[0.04] px-4 py-2 text-[9px] font-black uppercase tracking-wider text-gray-300 transition-all duration-300 hover:border-red-500 hover:bg-red-600 hover:text-white sm:px-5 sm:text-[10px]"
+              >
+                {category}
+              </Link>
+            ))}
+          </nav>
         </div>
       </header>
 
@@ -1179,7 +1223,17 @@ export default function Home() {
                 <Link href="/upcoming-movies" onClick={() => setMenuOpen(false)} className="transition-all duration-300 hover:translate-x-2 hover:text-red-500">Upcoming</Link>
                 <Link href="/web-series" onClick={() => setMenuOpen(false)} className="transition-all duration-300 hover:translate-x-2 hover:text-red-500">Web Series</Link>
                 <Link href="/box-office" onClick={() => setMenuOpen(false)} className="transition-all duration-300 hover:translate-x-2 hover:text-red-500">Box Office</Link>
-                <Link href="/box-office#latest-news" onClick={() => setMenuOpen(false)} className="transition-all duration-300 hover:translate-x-2 hover:text-red-500">News</Link>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    setNewsMenuOpen((open) => !open);
+                  }}
+                  aria-expanded={newsMenuOpen}
+                  className="text-left transition-all duration-300 hover:translate-x-2 hover:text-red-500"
+                >
+                  News
+                </button>
               </nav>
             </div>
           </aside>
