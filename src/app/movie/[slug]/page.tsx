@@ -164,9 +164,15 @@ export async function generateMetadata({
     "reviews, box office collection and official OTT streaming platforms on MOVIES DEKH.",
   ].join(" ");
 
-  const description = movie.story
-    ? String(movie.story).replace(/<[^>]*>/g, "").replace(/\s+/g, " ").trim().slice(0, 150)
-    : descriptionText;
+  const cleanStory = movie.story
+  ? String(movie.story).replace(/<[^>]*>/g, "").replace(/\s+/g, " ").trim()
+  : "";
+
+const description = cleanStory
+  ? cleanStory.length <= 160
+    ? cleanStory
+    : `${cleanStory.slice(0, 157).replace(/\s+\S*$/, "").trimEnd()}...`
+  : descriptionText;
 
   const canonicalUrl = `https://www.moviesdekh.com/movie/${movie.slug}`;
 
