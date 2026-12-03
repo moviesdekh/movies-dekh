@@ -976,7 +976,7 @@ export default function Home() {
               aria-controls="news-category-menu"
               className={`group relative py-2 transition-colors duration-300 hover:text-red-500 ${newsMenuOpen ? "text-red-500" : ""}`}
             >
-              News
+              NEWS
               <span className={`absolute bottom-0 left-0 h-[2px] w-full origin-left bg-red-500 transition-transform duration-300 ${newsMenuOpen ? "scale-x-100" : "scale-x-0 group-hover:scale-x-100"}`} />
             </button>
           </nav>
@@ -1232,7 +1232,7 @@ export default function Home() {
                   aria-expanded={newsMenuOpen}
                   className="text-left transition-all duration-300 hover:translate-x-2 hover:text-red-500"
                 >
-                  News
+                  NEWS
                 </button>
               </nav>
             </div>
