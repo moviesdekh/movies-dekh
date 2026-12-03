@@ -78,13 +78,13 @@ function formatCollection(value: number | string | null | undefined) {
     return "N/A";
   }
 
-  const number = Number(value);
+  const number = typeof value === "number" ? value : Number(value);
 
   if (!Number.isFinite(number)) {
-    return "N/A";
+    return String(value).trim() || "N/A";
   }
 
-  return `₹${number.toLocaleString("en-IN", {
+  return `\u20B9${number.toLocaleString("en-IN", {
     maximumFractionDigits: 2,
   })} Cr`;
 }
@@ -168,7 +168,7 @@ export async function generateMetadata({
     ? String(movie.story).replace(/<[^>]*>/g, "").replace(/\s+/g, " ").trim().slice(0, 150)
     : descriptionText;
 
-  const canonicalUrl = `https://moviesdekh.com/movie/${movie.slug}`;
+  const canonicalUrl = `https://www.moviesdekh.com/movie/${movie.slug}`;
 
   return {
     title: `${movieTitle}${year} - Cast, Story, Rating & Where to Watch`,
@@ -217,7 +217,7 @@ export default async function MovieDetails({
 
   const { data: movie, error } = await supabase
     .from("movies")
-    .select("*")
+    .select("id, title, slug, year, category, content_type, genre, language, story, poster, backdrop, tagline, rating, release_date, runtime, certification, director, production_companies, screenshots, trailer_url, platforms, platform_links, viewing_url, box_office_india_net, box_office_india_gross, box_office_worldwide, box_office_budget, box_office_status")
     .eq("slug", slug)
     .maybeSingle();
 
@@ -265,10 +265,10 @@ export default async function MovieDetails({
 
     supabase
       .from("movies")
-      .select("id, title, slug, poster, year, rating")
+      .select("id, title, slug, poster, year, rating, genre, content_type, category")
       .neq("slug", slug)
       .order("id", { ascending: false })
-      .limit(8),
+      .limit(40),
   ]);
 
   const {
@@ -281,7 +281,47 @@ export default async function MovieDetails({
     error: articleError,
   } = boxOfficeArticleResult;
 
-  const { data: allMovies } = relatedMoviesResult;
+  const relatedCandidates = relatedMoviesResult.data || [];
+
+  const normalizeRelatedValue = (value: unknown) =>
+    String(value || "").trim().toLowerCase();
+
+  const currentContentType = normalizeRelatedValue(
+    movie.content_type || movie.category
+  );
+
+  const currentGenres = new Set(
+    String(movie.genre || "")
+      .split(/[,|/]/)
+      .map((genre) => normalizeRelatedValue(genre))
+      .filter(Boolean)
+  );
+
+  const allMovies = relatedCandidates
+    .map((item) => {
+      const itemContentType = normalizeRelatedValue(
+        item.content_type || item.category
+      );
+
+      const itemGenres = String(item.genre || "")
+        .split(/[,|/]/)
+        .map((genre) => normalizeRelatedValue(genre))
+        .filter(Boolean);
+
+      const sameContentType =
+        currentContentType && itemContentType === currentContentType;
+
+      const sharedGenres = itemGenres.filter((genre) =>
+        currentGenres.has(genre)
+      ).length;
+
+      return {
+        ...item,
+        relevanceScore: (sameContentType ? 4 : 0) + sharedGenres * 2,
+      };
+    })
+    .sort((a, b) => b.relevanceScore - a.relevanceScore)
+    .slice(0, 8);
 
   if (dailyBoxOfficeError) {
     console.error(
@@ -400,7 +440,7 @@ export default async function MovieDetails({
     "@context": "https://schema.org",
     "@type": isSeries ? "TVSeries" : "Movie",
     name: movie.title,
-    url: `https://moviesdekh.com/movie/${movie.slug}`,
+    url: `https://www.moviesdekh.com/movie/${movie.slug}`,
     ...(movie.poster ? { image: movie.poster } : {}),
     ...(movie.genre ? { genre: String(movie.genre).split(",").map((item: string) => item.trim()).filter(Boolean) } : {}),
     ...(movie.language ? { inLanguage: movie.language } : {}),
@@ -450,7 +490,7 @@ export default async function MovieDetails({
           <div className="mx-auto w-full max-w-[230px] md:max-w-[280px]">
             <div className="group relative overflow-hidden rounded-2xl border border-white/15 bg-[#151515] shadow-[0_20px_70px_rgba(0,0,0,.7)]">
               {posterIsValid ? (
-                <img
+                <img loading="eager" fetchPriority="high" decoding="async"
                   src={movie.poster}
                   alt={movie.title}
                   className="aspect-[2/3] w-full object-cover transition duration-700 group-hover:scale-105"
@@ -828,7 +868,7 @@ export default async function MovieDetails({
                 key={`${url}-${index}`}
                 className="group overflow-hidden rounded-xl border border-white/10 bg-[#151515]"
               >
-                <img
+                <img loading="lazy" decoding="async"
                   src={url}
                   alt={`${movie.title} screenshot ${index + 1}`}
                   className="aspect-video w-full object-cover transition duration-500 group-hover:scale-[1.03]"
@@ -944,7 +984,7 @@ export default async function MovieDetails({
               >
                 <div className="relative overflow-hidden bg-[#202020]">
                   {item.poster ? (
-                    <img
+                    <img loading="lazy" decoding="async"
                       src={item.poster}
                       alt={item.title}
                       className="aspect-[2/3] w-full object-cover transition duration-500 group-hover:scale-105"

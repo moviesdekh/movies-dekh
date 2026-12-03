@@ -33,7 +33,7 @@ type Article = {
 async function getArticle(slug: string): Promise<Article | null> {
   const { data, error } = await supabase
     .from("box_office_articles")
-    .select("*")
+    .select("id, movie_title, slug, article_type, headline, headline_hi, headline_en, thumbnail, industry, content, article_content, article_content_hi, article_content_en, india_collection, worldwide_collection, budget, verdict, status, release_year, created_at")
     .eq("slug", slug)
     .eq("status", "PUBLISHED")
     .maybeSingle();
@@ -44,6 +44,14 @@ async function getArticle(slug: string): Promise<Article | null> {
   }
 
   return data as Article | null;
+}
+
+function formatReportValue(value: string | number | null | undefined) {
+  if (value === null || value === undefined || value === "") {
+    return "N/A";
+  }
+
+  return String(value).trim().replace(/\s+/g, " ") || "N/A";
 }
 
 function cleanDescription(value: string | null | undefined) {
@@ -89,7 +97,7 @@ export async function generateMetadata({
     ) ||
     `${article.movie_title} Box Office Report. Read India collection, worldwide collection, budget and verdict on MOVIES DEKH.`;
 
-  const canonicalUrl = `https://moviesdekh.com/box-office/${encodeURIComponent(
+  const canonicalUrl = `https://www.moviesdekh.com/box-office/${encodeURIComponent(
     article.slug
   )}`;
 
@@ -179,7 +187,7 @@ export default async function BoxOfficeArticlePage({
           <div className="mb-8 overflow-hidden rounded-2xl border border-white/10 bg-[#121212]">
             {article.thumbnail && (
               <div className="max-h-[480px] overflow-hidden bg-black">
-                <img
+                <img loading="lazy" decoding="async"
                   src={article.thumbnail}
                   alt={
                     article.headline ||
@@ -197,10 +205,7 @@ export default async function BoxOfficeArticlePage({
               </p>
 
               <h1 className="mt-4 text-2xl font-black leading-tight sm:text-4xl">
-                {article.headline_hi ||
-                  article.headline_en ||
-                  article.headline ||
-                  article.movie_title}
+                {article.headline_hi || article.headline_en || article.headline || article.movie_title}
               </h1>
 
               <p className="mt-4 text-sm text-zinc-500">
@@ -219,7 +224,7 @@ export default async function BoxOfficeArticlePage({
                     India Collection
                   </p>
                   <p className="mt-2 text-sm font-bold text-white">
-                    {article.india_collection || "N/A"}
+                    {formatReportValue(article.india_collection)}
                   </p>
                 </div>
 
@@ -228,7 +233,7 @@ export default async function BoxOfficeArticlePage({
                     Worldwide
                   </p>
                   <p className="mt-2 text-sm font-bold text-white">
-                    {article.worldwide_collection || "N/A"}
+                    {formatReportValue(article.worldwide_collection)}
                   </p>
                 </div>
 
@@ -237,7 +242,7 @@ export default async function BoxOfficeArticlePage({
                     Budget
                   </p>
                   <p className="mt-2 text-sm font-bold text-white">
-                    {article.budget || "N/A"}
+                    {formatReportValue(article.budget)}
                   </p>
                 </div>
 
