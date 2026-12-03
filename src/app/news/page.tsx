@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
@@ -141,19 +141,19 @@ export default function NewsPage() {
           <div className="mb-5 flex items-center gap-3">
             <span className="h-[2px] w-9 bg-red-600" />
             <span className="text-[10px] font-black uppercase tracking-[0.35em] text-red-500">
-              Cinema · Streaming · Entertainment
+              THE MOVIES DEKH ENTERTAINMENT DESK
             </span>
           </div>
 
-          <h1 className="max-w-4xl text-4xl font-black uppercase leading-[1.05] tracking-tight sm:text-6xl lg:text-7xl">
-            Latest
-            <span className="block text-red-600">Entertainment</span>
-            News<span className="text-red-600">.</span>
+          <h1 className="max-w-5xl font-sans text-5xl font-extrabold leading-[0.96] tracking-[-0.055em] text-white sm:text-7xl md:text-8xl lg:text-9xl">
+            The Latest in
+            <span className="mt-2 block text-red-600">Entertainment</span>
+            <span className="mt-1 block text-white">News<span className="text-red-600">.</span></span>
           </h1>
 
-          <p className="mt-6 max-w-2xl text-sm leading-7 text-gray-400 sm:text-base">
-            Your destination for the latest Hollywood updates, South Cinema
-            stories, OTT announcements, box office reports and upcoming releases.
+          <p className="mt-7 max-w-2xl text-base font-medium leading-8 text-gray-400 sm:text-lg lg:text-xl lg:leading-9">
+            From Hollywood headlines to South Cinema, the latest OTT releases,
+            box office updates and entertainment stories - everything worth talking about, all in one place.
           </p>
 
           <div className="mt-8 flex items-center gap-3">
@@ -303,7 +303,7 @@ export default function NewsPage() {
                       rel="noopener noreferrer"
                       className="inline-flex items-center gap-2 rounded-full bg-red-600 px-5 py-3 text-[10px] font-black uppercase tracking-wider transition hover:bg-red-500"
                     >
-                      Read Original Story <span aria-hidden="true">↗</span>
+                      Read Original Story <span aria-hidden="true">â†—</span>
                     </a>
                   )}
                 </div>
@@ -361,7 +361,7 @@ export default function NewsPage() {
                               rel="noopener noreferrer"
                               className="shrink-0 text-[9px] font-black uppercase tracking-wider text-red-500 transition hover:text-red-300"
                             >
-                              Read More ↗
+                              Read More â†—
                             </a>
                           )}
                         </div>
@@ -381,10 +381,10 @@ export default function NewsPage() {
             MOVIES <span className="text-red-600">DEKH</span>
           </Link>
           <p className="text-[9px] font-bold uppercase tracking-wider text-gray-600">
-            © 2026 MOVIES DEKH. ALL RIGHTS RESERVED.
+            Â© 2026 MOVIES DEKH. ALL RIGHTS RESERVED.
           </p>
           <Link href="/" className="text-[10px] font-bold text-gray-500 transition hover:text-red-500">
-            Back to Home ↑
+            Back to Home â†‘
           </Link>
         </div>
       </footer>
