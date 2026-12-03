@@ -137,7 +137,7 @@ export default function NewsPage() {
         <div className="pointer-events-none absolute -right-24 -top-32 h-80 w-80 rounded-full bg-red-600/[0.10] blur-[100px]" />
         <div className="pointer-events-none absolute -bottom-40 left-1/4 h-72 w-72 rounded-full bg-red-900/[0.10] blur-[100px]" />
 
-        <div className="relative mx-auto max-w-[1450px] px-4 py-16 sm:px-7 sm:py-24 lg:px-10">
+        <div className="relative mx-auto max-w-[1450px] px-4 py-10 sm:px-7 sm:py-14 lg:px-10">
           <div className="mb-5 flex items-center gap-3">
             <span className="h-[2px] w-9 bg-red-600" />
             <span className="text-[10px] font-black uppercase tracking-[0.35em] text-red-500">
@@ -145,18 +145,18 @@ export default function NewsPage() {
             </span>
           </div>
 
-          <h1 className="max-w-5xl font-sans text-5xl font-extrabold leading-[0.96] tracking-[-0.055em] text-white sm:text-7xl md:text-8xl lg:text-9xl">
+          <h1 className="max-w-5xl font-sans text-3xl font-extrabold leading-tight tracking-tight text-white sm:text-4xl md:text-5xl lg:text-6xl">
             The Latest in
-            <span className="mt-2 block text-red-600">Entertainment</span>
-            <span className="mt-1 block text-white">News<span className="text-red-600">.</span></span>
+            <span className="inline text-red-600">Entertainment</span>
+            <span className="inline text-white">News<span className="text-red-600">.</span></span>
           </h1>
 
-          <p className="mt-7 max-w-2xl text-base font-medium leading-8 text-gray-400 sm:text-lg lg:text-xl lg:leading-9">
+          <p className="mt-4 max-w-2xl text-sm font-medium leading-6 text-gray-400 sm:text-base sm:leading-7">
             From Hollywood headlines to South Cinema, the latest OTT releases,
             box office updates and entertainment stories - everything worth talking about, all in one place.
           </p>
 
-          <div className="mt-8 flex items-center gap-3">
+          <div className="mt-5 flex items-center gap-3">
             <span className="h-2 w-2 animate-pulse rounded-full bg-red-500" />
             <span className="text-[10px] font-bold uppercase tracking-[0.25em] text-gray-500">
               Latest published stories
@@ -303,7 +303,7 @@ export default function NewsPage() {
                       rel="noopener noreferrer"
                       className="inline-flex items-center gap-2 rounded-full bg-red-600 px-5 py-3 text-[10px] font-black uppercase tracking-wider transition hover:bg-red-500"
                     >
-                      Read Original Story <span aria-hidden="true">â†—</span>
+                      Read Original Story <span aria-hidden="true">Ã¢â€ â€”</span>
                     </a>
                   )}
                 </div>
@@ -361,7 +361,7 @@ export default function NewsPage() {
                               rel="noopener noreferrer"
                               className="shrink-0 text-[9px] font-black uppercase tracking-wider text-red-500 transition hover:text-red-300"
                             >
-                              Read More â†—
+                              Read More Ã¢â€ â€”
                             </a>
                           )}
                         </div>
@@ -381,10 +381,10 @@ export default function NewsPage() {
             MOVIES <span className="text-red-600">DEKH</span>
           </Link>
           <p className="text-[9px] font-bold uppercase tracking-wider text-gray-600">
-            Â© 2026 MOVIES DEKH. ALL RIGHTS RESERVED.
+            Ã‚Â© 2026 MOVIES DEKH. ALL RIGHTS RESERVED.
           </p>
           <Link href="/" className="text-[10px] font-bold text-gray-500 transition hover:text-red-500">
-            Back to Home â†‘
+            Back to Home Ã¢â€ â€˜
           </Link>
         </div>
       </footer>
