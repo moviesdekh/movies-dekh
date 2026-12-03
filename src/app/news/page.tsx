@@ -145,10 +145,10 @@ export default function NewsPage() {
             </span>
           </div>
 
-          <h1 className="max-w-5xl font-sans text-3xl font-extrabold leading-tight tracking-tight text-white sm:text-4xl md:text-5xl lg:text-6xl">
-            The Latest in
-            <span className="inline text-red-600">Entertainment</span>
-            <span className="inline text-white">News<span className="text-red-600">.</span></span>
+          <h1 className="max-w-5xl [font-family:var(--font-montserrat)] text-3xl font-extrabold leading-tight tracking-tight text-white sm:text-4xl md:text-5xl lg:text-6xl">
+            THE LATEST IN{" "}
+            <span className="inline text-red-600">ENTERTAINMENT</span>
+            <span className="inline text-white">NEWS<span className="text-red-600">.</span></span>
           </h1>
 
           <p className="mt-4 max-w-2xl text-sm font-medium leading-6 text-gray-400 sm:text-base sm:leading-7">
@@ -303,7 +303,7 @@ export default function NewsPage() {
                       rel="noopener noreferrer"
                       className="inline-flex items-center gap-2 rounded-full bg-red-600 px-5 py-3 text-[10px] font-black uppercase tracking-wider transition hover:bg-red-500"
                     >
-                      Read Original Story <span aria-hidden="true">Ã¢â€ â€”</span>
+                      Read Original Story <span aria-hidden="true">ÃƒÂ¢Ã¢â‚¬Â Ã¢â‚¬â€</span>
                     </a>
                   )}
                 </div>
@@ -361,7 +361,7 @@ export default function NewsPage() {
                               rel="noopener noreferrer"
                               className="shrink-0 text-[9px] font-black uppercase tracking-wider text-red-500 transition hover:text-red-300"
                             >
-                              Read More Ã¢â€ â€”
+                              Read More ÃƒÂ¢Ã¢â‚¬Â Ã¢â‚¬â€
                             </a>
                           )}
                         </div>
@@ -381,10 +381,10 @@ export default function NewsPage() {
             MOVIES <span className="text-red-600">DEKH</span>
           </Link>
           <p className="text-[9px] font-bold uppercase tracking-wider text-gray-600">
-            Ã‚Â© 2026 MOVIES DEKH. ALL RIGHTS RESERVED.
+            Ãƒâ€šÃ‚Â© 2026 MOVIES DEKH. ALL RIGHTS RESERVED.
           </p>
           <Link href="/" className="text-[10px] font-bold text-gray-500 transition hover:text-red-500">
-            Back to Home Ã¢â€ â€˜
+            Back to Home ÃƒÂ¢Ã¢â‚¬Â Ã¢â‚¬Ëœ
           </Link>
         </div>
       </footer>

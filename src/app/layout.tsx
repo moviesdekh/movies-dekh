@@ -1,11 +1,12 @@
 
 import type { Metadata } from "next";
-import { Nosifer } from "next/font/google";
+import { Montserrat, Nosifer } from "next/font/google";
 import { Analytics } from "@vercel/analytics/next";
 import Script from "next/script";
 import "./globals.css";
 import NavigationProgress from "./NavigationProgress";
 
+const montserrat = Montserrat({ weight: "800", subsets: ["latin"], variable: "--font-montserrat" });
 const nosifer = Nosifer({
   weight: "400",
   subsets: ["latin"],
@@ -71,7 +72,7 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body
-        className={`${nosifer.variable} min-h-screen bg-[#080d18] text-white`}
+        className={`${nosifer.variable} ${montserrat.variable} min-h-screen bg-[#080d18] text-white`}
       >
         <Script
           id="google-analytics-init"
