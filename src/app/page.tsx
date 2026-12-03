@@ -962,11 +962,13 @@ export default function Home() {
         <div className="mx-auto flex max-w-[1550px] items-center justify-between gap-2 px-3 py-3 sm:gap-4 sm:px-5 sm:py-4 md:px-10">
           <BrandLogo onHomeClick={resetHome} />
 
-          <nav className="hidden items-center gap-7 text-[10px] font-bold uppercase tracking-[1.5px] text-gray-300 md:flex">
-            <Link href="/" onClick={resetHome} className="text-red-500">Home</Link>
-            <Link href="/movies-update" className="hover:text-red-500">Movies</Link>
-            <Link href="/upcoming-movies" className="hover:text-red-500">WEB SERIES</Link>
-            <Link href="/box-office" className="hover:text-red-500">Box Office Collection</Link>
+          <nav className="hidden items-center gap-6 text-[10px] font-bold uppercase tracking-[1.5px] text-gray-300 md:flex">
+            <Link href="/" onClick={resetHome} className="group relative py-2 text-red-500 transition-colors duration-300">Home<span className="absolute bottom-0 left-0 h-[2px] w-full origin-left scale-x-100 bg-red-500 transition-transform duration-300" /></Link>
+            <Link href="/movies-update" className="group relative py-2 transition-colors duration-300 hover:text-red-500">Movies<span className="absolute bottom-0 left-0 h-[2px] w-full origin-left scale-x-0 bg-red-500 transition-transform duration-300 group-hover:scale-x-100" /></Link>
+            <Link href="/upcoming-movies" className="group relative py-2 transition-colors duration-300 hover:text-red-500">Upcoming<span className="absolute bottom-0 left-0 h-[2px] w-full origin-left scale-x-0 bg-red-500 transition-transform duration-300 group-hover:scale-x-100" /></Link>
+            <Link href="/web-series" className="group relative py-2 transition-colors duration-300 hover:text-red-500">Web Series<span className="absolute bottom-0 left-0 h-[2px] w-full origin-left scale-x-0 bg-red-500 transition-transform duration-300 group-hover:scale-x-100" /></Link>
+            <Link href="/box-office" className="group relative py-2 transition-colors duration-300 hover:text-red-500">Box Office<span className="absolute bottom-0 left-0 h-[2px] w-full origin-left scale-x-0 bg-red-500 transition-transform duration-300 group-hover:scale-x-100" /></Link>
+            <Link href="/box-office#latest-news" className="group relative py-2 transition-colors duration-300 hover:text-red-500">News<span className="absolute bottom-0 left-0 h-[2px] w-full origin-left scale-x-0 bg-red-500 transition-transform duration-300 group-hover:scale-x-100" /></Link>
           </nav>
 
           <div className="flex shrink-0 items-center gap-2 sm:gap-3">
@@ -1172,10 +1174,12 @@ export default function Home() {
 
             <div className="border-t border-white/[0.08] px-5 py-5">
               <nav className="flex flex-col gap-4 text-xs font-bold uppercase tracking-wider text-gray-400">
-                <Link href="/" onClick={resetHome} className="hover:text-red-500">Home</Link>
-                <Link href="/movies-update" onClick={() => setMenuOpen(false)} className="hover:text-red-500">Movies</Link>
-                <Link href="/upcoming-movies" onClick={() => setMenuOpen(false)} className="hover:text-red-500">Web Series</Link>
-                <Link href="/box-office" onClick={() => setMenuOpen(false)} className="hover:text-red-500">Box Office Collection</Link>
+                <Link href="/" onClick={() => { resetHome(); setMenuOpen(false); }} className="transition-all duration-300 hover:translate-x-2 hover:text-red-500">Home</Link>
+                <Link href="/movies-update" onClick={() => setMenuOpen(false)} className="transition-all duration-300 hover:translate-x-2 hover:text-red-500">Movies</Link>
+                <Link href="/upcoming-movies" onClick={() => setMenuOpen(false)} className="transition-all duration-300 hover:translate-x-2 hover:text-red-500">Upcoming</Link>
+                <Link href="/web-series" onClick={() => setMenuOpen(false)} className="transition-all duration-300 hover:translate-x-2 hover:text-red-500">Web Series</Link>
+                <Link href="/box-office" onClick={() => setMenuOpen(false)} className="transition-all duration-300 hover:translate-x-2 hover:text-red-500">Box Office</Link>
+                <Link href="/box-office#latest-news" onClick={() => setMenuOpen(false)} className="transition-all duration-300 hover:translate-x-2 hover:text-red-500">News</Link>
               </nav>
             </div>
           </aside>
@@ -1570,10 +1574,12 @@ export default function Home() {
         <div className="mx-auto flex max-w-[1550px] flex-wrap items-center justify-between gap-5 md:px-5">
           <BrandLogo onHomeClick={resetHome} />
           <div className="flex flex-wrap gap-5 text-[10px] font-bold uppercase text-gray-500">
-            <Link href="/" onClick={resetHome} className="hover:text-red-500">Home</Link>
-            <Link href="/movies-update" className="hover:text-red-500">Movies</Link>
-            <Link href="/upcoming-movies" className="hover:text-red-500">WEB SERIES</Link>
-            <Link href="/box-office" className="hover:text-red-500">Box Office</Link>
+            <Link href="/" onClick={resetHome} className="transition-colors duration-300 hover:text-red-500">Home</Link>
+            <Link href="/movies-update" className="transition-colors duration-300 hover:text-red-500">Movies</Link>
+            <Link href="/upcoming-movies" className="transition-colors duration-300 hover:text-red-500">Upcoming</Link>
+            <Link href="/web-series" className="transition-colors duration-300 hover:text-red-500">Web Series</Link>
+            <Link href="/box-office" className="transition-colors duration-300 hover:text-red-500">Box Office</Link>
+            <Link href="/box-office#latest-news" className="transition-colors duration-300 hover:text-red-500">News</Link>
           </div>
           <p className="w-full text-[10px] text-gray-600 sm:w-auto">© 2026 MOVIES DEKH. ALL RIGHTS RESERVED.</p>
         </div>

@@ -1010,7 +1010,7 @@ export default function BoxOfficePage() {
         </section>
 
         {/* LATEST NEWS */}
-        <section className="mb-16">
+        <section id="latest-news" className="mb-16 scroll-mt-24">
           <div className="mb-7">
             <p className="text-[10px] font-black uppercase tracking-[3px] text-red-500">
               Latest Updates
