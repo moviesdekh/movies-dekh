@@ -963,7 +963,7 @@ export default function Home() {
         <div className="mx-auto flex max-w-[1550px] items-center justify-between gap-2 px-3 py-3 sm:gap-4 sm:px-5 sm:py-4 md:px-10">
           <BrandLogo onHomeClick={resetHome} />
 
-          <nav className="hidden items-center gap-6 text-[10px] font-bold uppercase tracking-[1.5px] text-gray-300 md:flex">
+          <nav className="hidden items-center gap-5 text-[13px] font-bold uppercase tracking-[1px] text-gray-300 md:flex lg:gap-7 lg:text-sm">
             <Link href="/" onClick={resetHome} className="group relative py-2 text-red-500 transition-colors duration-300">Home<span className="absolute bottom-0 left-0 h-[2px] w-full origin-left scale-x-100 bg-red-500 transition-transform duration-300" /></Link>
             <Link href="/movies-update" className="group relative py-2 transition-colors duration-300 hover:text-red-500">Movies<span className="absolute bottom-0 left-0 h-[2px] w-full origin-left scale-x-0 bg-red-500 transition-transform duration-300 group-hover:scale-x-100" /></Link>
             <Link href="/upcoming-movies" className="group relative py-2 transition-colors duration-300 hover:text-red-500">Upcoming<span className="absolute bottom-0 left-0 h-[2px] w-full origin-left scale-x-0 bg-red-500 transition-transform duration-300 group-hover:scale-x-100" /></Link>
@@ -1217,7 +1217,7 @@ export default function Home() {
             </div>
 
             <div className="border-t border-white/[0.08] px-5 py-5">
-              <nav className="flex flex-col gap-4 text-xs font-bold uppercase tracking-wider text-gray-400">
+              <nav className="flex flex-col gap-5 text-sm font-bold uppercase tracking-[0.12em] text-gray-300">
                 <Link href="/" onClick={() => { resetHome(); setMenuOpen(false); }} className="transition-all duration-300 hover:translate-x-2 hover:text-red-500">Home</Link>
                 <Link href="/movies-update" onClick={() => setMenuOpen(false)} className="transition-all duration-300 hover:translate-x-2 hover:text-red-500">Movies</Link>
                 <Link href="/upcoming-movies" onClick={() => setMenuOpen(false)} className="transition-all duration-300 hover:translate-x-2 hover:text-red-500">Upcoming</Link>
