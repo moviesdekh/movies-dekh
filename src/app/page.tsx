@@ -269,7 +269,7 @@ function ScrollArrows({ targetId }: { targetId: string }) {
           aria-label={direction === "left" ? "Scroll left" : "Scroll right"}
           className="flex h-9 w-9 items-center justify-center rounded-full border border-white/15 bg-[#181818] text-xl font-bold text-white shadow-lg transition-all duration-200 hover:scale-110 hover:border-red-600 hover:bg-red-600"
         >
-          {direction === "left" ? "‹" : "›"}
+          {direction === "left" ? "â€¹" : "â€º"}
         </button>
       ))}
     </div>
@@ -367,7 +367,7 @@ function MovieCard({ movie, priority = false }: { movie: Movie; priority?: boole
 
           {formatRating(movie.rating) && (
             <span className="absolute right-2 top-2 rounded bg-black/80 px-2 py-1 text-[10px] font-bold text-yellow-400">
-              ★ {formatRating(movie.rating)}
+              â˜… {formatRating(movie.rating)}
             </span>
           )}
         </Link>
@@ -394,7 +394,7 @@ function MovieCard({ movie, priority = false }: { movie: Movie; priority?: boole
           {movie.title}
         </h3>
         <p className="mt-1 truncate text-[10px] text-gray-500">
-          {movie.year || "Year unavailable"}{movie.genre ? ` • ${movie.genre}` : ""}
+          {movie.year || "Year unavailable"}{movie.genre ? ` â€¢ ${movie.genre}` : ""}
         </p>
       </Link>
     </article>
@@ -418,7 +418,7 @@ function WideCard({ movie }: { movie: Movie }) {
         <div className="absolute bottom-3 left-3 right-3">
           <p className="truncate text-sm font-black">{movie.title}</p>
           <p className="mt-1 text-[10px] text-gray-300">
-            {movie.year || ""}{formatRating(movie.rating) ? ` • ★ ${formatRating(movie.rating)}` : ""}
+            {movie.year || ""}{formatRating(movie.rating) ? ` â€¢ â˜… ${formatRating(movie.rating)}` : ""}
           </p>
         </div>
       </div>
@@ -511,7 +511,7 @@ function TopFiveSection({ items, label }: { items: Movie[]; label: string }) {
                 )}
               </div>
               <h3 className="mt-2 truncate text-xs font-bold">{movie.title}</h3>
-              <p className="mt-1 text-[10px] text-yellow-400">★ {formatRating(movie.rating) || "—"}</p>
+              <p className="mt-1 text-[10px] text-yellow-400">â˜… {formatRating(movie.rating) || "â€”"}</p>
             </div>
           </Link>
         ))}
@@ -1016,20 +1016,15 @@ export default function Home() {
         >
           <nav className="mx-auto flex max-w-[1550px] items-center justify-start gap-2 overflow-x-auto px-3 py-3 sm:justify-center sm:gap-3 sm:px-5 md:px-10 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
             {[
-              "Bollywood",
               "Hollywood",
               "South Cinema",
               "OTT News",
               "Box Office",
-              "Upcoming Movies",
+              "Upcoming",
             ].map((category) => (
               <Link
                 key={category}
-                href={
-                  category === "Upcoming Movies"
-                    ? "/upcoming-movies"
-                    : "/box-office#latest-news"
-                }
+                href={`/news?category=${encodeURIComponent(category)}`}
                 onClick={() => setNewsMenuOpen(false)}
                 tabIndex={newsMenuOpen ? 0 : -1}
                 className="shrink-0 rounded-full border border-white/10 bg-white/[0.04] px-4 py-2 text-[9px] font-black uppercase tracking-wider text-gray-300 transition-all duration-300 hover:border-red-500 hover:bg-red-600 hover:text-white sm:px-5 sm:text-[10px]"
@@ -1061,7 +1056,7 @@ export default function Home() {
                 aria-label="Close menu"
                 className="fixed right-5 top-5 z-[120] flex h-12 w-12 items-center justify-center rounded-full border-2 border-white bg-red-600 text-3xl font-bold leading-none text-white shadow-xl shadow-red-600/40"
               >
-                ×
+                Ã—
               </button>
             </div>
 
@@ -1158,7 +1153,7 @@ export default function Home() {
                   }}
                   className="mt-4 w-full rounded-lg bg-red-600 px-5 py-3 text-[10px] font-black uppercase tracking-wider hover:bg-red-700"
                 >
-                  Search Movie Name ⌕
+                  Search Movie Name âŒ•
                 </button>
 
                 {filtersActive && (
@@ -1167,7 +1162,7 @@ export default function Home() {
                     onClick={clearFilters}
                     className="mt-3 w-full rounded-lg border border-red-500/40 px-4 py-3 text-[10px] font-black uppercase text-red-400 hover:bg-red-600 hover:text-white"
                   >
-                    Clear All Filters ×
+                    Clear All Filters Ã—
                   </button>
                 )}
               </div>
@@ -1223,17 +1218,7 @@ export default function Home() {
                 <Link href="/upcoming-movies" onClick={() => setMenuOpen(false)} className="transition-all duration-300 hover:translate-x-2 hover:text-red-500">Upcoming</Link>
                 <Link href="/web-series" onClick={() => setMenuOpen(false)} className="transition-all duration-300 hover:translate-x-2 hover:text-red-500">Web Series</Link>
                 <Link href="/box-office" onClick={() => setMenuOpen(false)} className="transition-all duration-300 hover:translate-x-2 hover:text-red-500">Box Office</Link>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMenuOpen(false);
-                    setNewsMenuOpen((open) => !open);
-                  }}
-                  aria-expanded={newsMenuOpen}
-                  className="text-left transition-all duration-300 hover:translate-x-2 hover:text-red-500"
-                >
-                  NEWS
-                </button>
+                <Link href="/news" onClick={() => setMenuOpen(false)} className="text-left transition-all duration-300 hover:translate-x-2 hover:text-red-500">NEWS</Link>
               </nav>
             </div>
           </aside>
@@ -1251,11 +1236,11 @@ export default function Home() {
                   <p className="text-[9px] font-black uppercase tracking-[4px] text-red-500">MOVIES DEKH</p>
                   <h2 className="mt-1 text-xl font-black uppercase">Discover <span className="text-red-600">Titles</span></h2>
                 </div>
-                <button onClick={closeSearch} className="h-9 w-9 rounded-full border border-white/10 text-xl text-gray-400 hover:bg-red-600 hover:text-white">×</button>
+                <button onClick={closeSearch} className="h-9 w-9 rounded-full border border-white/10 text-xl text-gray-400 hover:bg-red-600 hover:text-white">Ã—</button>
               </div>
 
               <div className="flex items-center gap-3 rounded-xl border border-white/10 bg-black/50 px-4 py-4 focus-within:border-red-600">
-                <span className="text-xl text-red-500">⌕</span>
+                <span className="text-xl text-red-500">âŒ•</span>
                 <input
                   autoFocus
                   value={search}
@@ -1297,10 +1282,10 @@ export default function Home() {
                       </div>
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-sm font-bold group-hover:text-red-400">{movie.title}</p>
-                        <p className="mt-2 text-[10px] text-gray-500">{movie.year || "Year unavailable"} • {isWebSeries(movie) ? "WEB SERIES" : "MOVIE"}</p>
-                        {formatRating(movie.rating) && <p className="mt-1 text-[10px] text-yellow-400">★ {formatRating(movie.rating)}</p>}
+                        <p className="mt-2 text-[10px] text-gray-500">{movie.year || "Year unavailable"} â€¢ {isWebSeries(movie) ? "WEB SERIES" : "MOVIE"}</p>
+                        {formatRating(movie.rating) && <p className="mt-1 text-[10px] text-yellow-400">â˜… {formatRating(movie.rating)}</p>}
                       </div>
-                      <span className="pr-2 text-gray-500 group-hover:text-red-500">→</span>
+                      <span className="pr-2 text-gray-500 group-hover:text-red-500">â†’</span>
                     </Link>
                   ))}
                 </div>
@@ -1312,7 +1297,7 @@ export default function Home() {
               )}
             </div>
             <div className="border-t border-white/[0.07] px-5 py-3">
-              <p className="text-[9px] font-bold uppercase tracking-widest text-gray-600">MOVIES DEKH • Discover more</p>
+              <p className="text-[9px] font-bold uppercase tracking-widest text-gray-600">MOVIES DEKH â€¢ Discover more</p>
             </div>
           </div>
         </div>
@@ -1457,7 +1442,7 @@ export default function Home() {
                   <div className="mt-6 flex flex-wrap items-center gap-2">
                     {formatRating(featuredMovie.rating) && (
                       <span className="flex items-center gap-1.5 rounded-lg border border-yellow-500/20 bg-yellow-500/[0.08] px-3 py-2 text-xs font-bold text-yellow-400">
-                        <span>★</span>
+                        <span>â˜…</span>
                         {formatRating(featuredMovie.rating)}
                         <span className="text-[9px] font-semibold uppercase text-yellow-500/70">Rating</span>
                       </span>
@@ -1500,7 +1485,7 @@ export default function Home() {
                       className="group inline-flex items-center gap-3 rounded-lg bg-red-600 px-6 py-3.5 text-[10px] font-black uppercase tracking-wider text-white transition-all duration-300 hover:bg-red-700"
                     >
                       View Details
-                      <span className="text-base transition-transform group-hover:translate-x-1">→</span>
+                      <span className="text-base transition-transform group-hover:translate-x-1">â†’</span>
                     </Link>
 
                     <Link
@@ -1551,7 +1536,7 @@ export default function Home() {
                 <p className="mb-1 text-[7px] font-bold uppercase tracking-[1.5px] sm:text-[9px] sm:tracking-[3px] text-red-500">Your selection</p>
                 <h2 className="text-xl font-black uppercase">{selectedPlatform} <span className="text-red-600">Titles</span></h2>
               </div>
-              <button onClick={clearFilters} className="rounded-full border border-white/15 px-4 py-2 text-[10px] font-bold text-gray-400 hover:border-red-600 hover:text-white">Clear ×</button>
+              <button onClick={clearFilters} className="rounded-full border border-white/15 px-4 py-2 text-[10px] font-bold text-gray-400 hover:border-red-600 hover:text-white">Clear Ã—</button>
             </div>
             {filteredMovies.length ? (
               <div className={rowStyle}>{filteredMovies.map((movie) => <MovieCard key={movie.id} movie={movie} />)}</div>
@@ -1633,9 +1618,9 @@ export default function Home() {
             <Link href="/upcoming-movies" className="transition-colors duration-300 hover:text-red-500">Upcoming</Link>
             <Link href="/web-series" className="transition-colors duration-300 hover:text-red-500">Web Series</Link>
             <Link href="/box-office" className="transition-colors duration-300 hover:text-red-500">Box Office</Link>
-            <Link href="/box-office#latest-news" className="transition-colors duration-300 hover:text-red-500">News</Link>
+            <Link href="/news" className="transition-colors duration-300 hover:text-red-500">News</Link>
           </div>
-          <p className="w-full text-[10px] text-gray-600 sm:w-auto">© 2026 MOVIES DEKH. ALL RIGHTS RESERVED.</p>
+          <p className="w-full text-[10px] text-gray-600 sm:w-auto">Â© 2026 MOVIES DEKH. ALL RIGHTS RESERVED.</p>
         </div>
       </footer>
     </main>
