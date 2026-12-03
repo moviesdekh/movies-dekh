@@ -145,10 +145,9 @@ export default function NewsPage() {
             </span>
           </div>
 
-          <h1 className="max-w-5xl [font-family:var(--font-montserrat)] text-3xl font-extrabold leading-tight tracking-tight text-white sm:text-4xl md:text-5xl lg:text-6xl">
-            THE LATEST IN{" "}
-            <span className="inline text-red-600">ENTERTAINMENT</span>
-            <span className="inline text-white">NEWS<span className="text-red-600">.</span></span>
+          <h1 className="whitespace-nowrap [font-family:var(--font-montserrat)] text-[clamp(1.15rem,5.5vw,3.75rem)] font-extrabold leading-tight tracking-tight text-white">
+            <span className="text-red-600">ENTERTAINMENT</span>{" "}
+            <span className="text-white">NEWS<span className="text-red-600">.</span></span>
           </h1>
 
           <p className="mt-4 max-w-2xl text-sm font-medium leading-6 text-gray-400 sm:text-base sm:leading-7">
