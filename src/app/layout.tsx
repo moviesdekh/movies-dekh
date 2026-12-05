@@ -14,7 +14,7 @@ const nosifer = Nosifer({
 });
 
 export const metadata: Metadata = {
-  metadataBase: new URL("https://moviesdekh.com"),
+  metadataBase: new URL("https://www.moviesdekh.com"),
   title: {
     default: "MOVIES DEKH - Movies, Web Series & Box Office News",
     template: "%s | MOVIES DEKH",
@@ -42,7 +42,7 @@ export const metadata: Metadata = {
   openGraph: {
     type: "website",
     locale: "en_IN",
-    url: "https://moviesdekh.com",
+    url: "https://www.moviesdekh.com",
     siteName: "MOVIES DEKH",
     title: "MOVIES DEKH - Movies, Web Series & Box Office News",
     description:
