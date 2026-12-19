@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
@@ -27,11 +27,8 @@ const CATEGORIES = [
 
 function formatDate(value: string | null) {
   if (!value) return "Latest";
-
   const date = new Date(value);
-
   if (Number.isNaN(date.getTime())) return "Latest";
-
   return date.toLocaleDateString("en-IN", {
     day: "numeric",
     month: "short",
@@ -42,14 +39,12 @@ function formatDate(value: string | null) {
 function safeSourceUrl(value: string) {
   try {
     const url = new URL(value);
-
     if (url.protocol === "https:" || url.protocol === "http:") {
       return url.toString();
     }
   } catch {
     return "";
   }
-
   return "";
 }
 
@@ -65,10 +60,7 @@ export default function NewsPage() {
 
     try {
       const params = new URLSearchParams();
-
-      if (category !== "All News") {
-        params.set("category", category);
-      }
+      if (category !== "All News") params.set("category", category);
 
       const query = params.toString();
       const response = await fetch(
@@ -104,10 +96,10 @@ export default function NewsPage() {
 
   return (
     <main className="min-h-screen bg-[#080808] text-white">
-      <header className="border-b border-white/[0.08] bg-[#090909]">
-        <div className="mx-auto flex max-w-[1450px] items-center justify-between gap-4 px-4 py-5 sm:px-7 lg:px-10">
+      <header className="sticky top-0 z-50 border-b border-white/10 bg-[#090909]/95 backdrop-blur-xl">
+        <div className="mx-auto flex max-w-[1400px] items-center justify-between gap-4 px-4 py-4 sm:px-7 lg:px-10">
           <Link href="/" className="shrink-0">
-            <span className="text-xl font-black tracking-tight sm:text-2xl">
+            <span className="text-xl font-black tracking-[-0.06em] sm:text-2xl">
               MOVIES <span className="text-red-600">DEKH</span>
             </span>
             <span className="mt-0.5 block text-[8px] font-bold tracking-[0.35em] text-gray-500">
@@ -116,98 +108,92 @@ export default function NewsPage() {
           </Link>
 
           <nav className="flex items-center gap-4 text-xs font-bold text-gray-400 sm:gap-7 sm:text-sm">
-            <Link href="/" className="transition hover:text-red-500">
-              Home
-            </Link>
-            <Link href="/movies-update" className="transition hover:text-red-500">
-              Movies
-            </Link>
-            <Link href="/upcoming-movies" className="hidden transition hover:text-red-500 sm:block">
-              Upcoming
-            </Link>
-            <Link href="/box-office" className="transition hover:text-red-500">
-              Box Office
-            </Link>
+            <Link href="/" className="transition hover:text-red-500">Home</Link>
+            <Link href="/movies-update" className="transition hover:text-red-500">Movies</Link>
+            <Link href="/upcoming-movies" className="hidden transition hover:text-red-500 sm:block">Upcoming</Link>
+            <Link href="/box-office" className="transition hover:text-red-500">Box Office</Link>
             <span className="text-red-500">News</span>
           </nav>
         </div>
       </header>
 
-      <section className="relative overflow-hidden border-b border-white/[0.07] bg-[#0d0d0d]">
-        <div className="pointer-events-none absolute -right-24 -top-32 h-80 w-80 rounded-full bg-red-600/[0.10] blur-[100px]" />
-        <div className="pointer-events-none absolute -bottom-40 left-1/4 h-72 w-72 rounded-full bg-red-900/[0.10] blur-[100px]" />
-
-        <div className="relative mx-auto max-w-[1450px] px-4 py-10 sm:px-7 sm:py-14 lg:px-10">
+      <section className="border-b border-white/10 bg-[radial-gradient(ellipse_at_85%_20%,rgba(185,28,28,0.16),transparent_42%),linear-gradient(120deg,#151515,#080808_70%)]">
+        <div className="mx-auto max-w-[1400px] px-4 pb-12 pt-12 sm:px-7 sm:pb-16 sm:pt-16 lg:px-10">
           <div className="mb-5 flex items-center gap-3">
             <span className="h-[2px] w-9 bg-red-600" />
-            <span className="text-[10px] font-black uppercase tracking-[0.35em] text-red-500">
-              THE MOVIES DEKH ENTERTAINMENT DESK
+            <span className="text-[10px] font-black uppercase tracking-[0.3em] text-red-400">
+              MOVIES DEKH • ENTERTAINMENT DESK
             </span>
           </div>
 
-          <h1 className="whitespace-nowrap [font-family:var(--font-montserrat)] text-[clamp(1.15rem,5.5vw,3.75rem)] font-extrabold leading-tight tracking-tight text-white">
-            <span className="text-red-600">ENTERTAINMENT</span>{" "}
-            <span className="text-white">NEWS<span className="text-red-600">.</span></span>
-          </h1>
+          <div className="flex flex-col justify-between gap-6 md:flex-row md:items-end">
+            <div>
+              <h1 className="text-[clamp(2.7rem,7vw,6.2rem)] font-black leading-[0.95] tracking-[-0.065em]">
+                THE LATEST
+                <br />
+                <span className="text-red-600">IN ENTERTAINMENT.</span>
+              </h1>
+              <p className="mt-6 max-w-2xl text-sm leading-7 text-gray-400 sm:text-base">
+                Breaking headlines, cinema updates, OTT announcements and box office stories from across the entertainment world.
+              </p>
+            </div>
 
-          <p className="mt-4 max-w-2xl text-sm font-medium leading-6 text-gray-400 sm:text-base sm:leading-7">
-            From Hollywood headlines to South Cinema, the latest OTT releases,
-            box office updates and entertainment stories - everything worth talking about, all in one place.
-          </p>
-
-          <div className="mt-5 flex items-center gap-3">
-            <span className="h-2 w-2 animate-pulse rounded-full bg-red-500" />
-            <span className="text-[10px] font-bold uppercase tracking-[0.25em] text-gray-500">
-              Latest published stories
-            </span>
+            <div className="flex shrink-0 items-center gap-3 border-l-2 border-red-600 pl-4">
+              <span className="h-2 w-2 animate-pulse rounded-full bg-red-500" />
+              <span className="text-[10px] font-black uppercase tracking-[0.2em] text-gray-400">
+                Latest published stories
+              </span>
+            </div>
           </div>
         </div>
       </section>
 
-      <section className="mx-auto max-w-[1450px] px-4 py-10 sm:px-7 lg:px-10">
-        <div className="mb-8 flex flex-col gap-5 border-b border-white/[0.08] pb-6 lg:flex-row lg:items-end lg:justify-between">
+      <section className="mx-auto max-w-[1400px] px-4 py-9 sm:px-7 sm:py-12 lg:px-10">
+        <div className="mb-6 flex flex-col justify-between gap-3 border-b border-white/10 pb-5 sm:flex-row sm:items-end">
           <div>
-            <p className="mb-2 text-[10px] font-black uppercase tracking-[0.3em] text-red-500">
-              Explore by category
+            <p className="mb-2 text-[10px] font-black uppercase tracking-[0.25em] text-red-500">
+              The newsroom
             </p>
-            <h2 className="text-2xl font-black uppercase tracking-tight sm:text-3xl">
-              Newsroom<span className="text-red-600">.</span>
+            <h2 className="text-2xl font-black tracking-tight sm:text-3xl">
+              NEWS & HEADLINES<span className="text-red-600">.</span>
             </h2>
           </div>
-
           <p className="text-xs text-gray-500">
-            {loading ? "Loading stories..." : `${articles.length} published ${articles.length === 1 ? "story" : "stories"}`}
+            {loading
+              ? "Loading stories..."
+              : `${articles.length} published ${articles.length === 1 ? "story" : "stories"}`}
           </p>
         </div>
 
-        <div className="mb-10 flex gap-2 overflow-x-auto pb-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          {CATEGORIES.map((item) => {
-            const active = category === item;
-
-            return (
-              <button
-                key={item}
-                type="button"
-                onClick={() => setCategory(item)}
-                className={`shrink-0 rounded-full border px-5 py-2.5 text-[10px] font-black uppercase tracking-wider transition-all duration-200 ${
-                  active
-                    ? "border-red-600 bg-red-600 text-white shadow-lg shadow-red-950/30"
-                    : "border-white/10 bg-white/[0.03] text-gray-400 hover:border-red-600/60 hover:text-white"
-                }`}
-              >
-                {item}
-              </button>
-            );
-          })}
+        <div className="sticky top-[65px] z-30 mb-9 -mx-4 border-y border-white/10 bg-[#080808]/95 px-4 py-3 backdrop-blur-xl sm:top-[73px] sm:mx-0 sm:rounded-lg sm:border">
+          <div className="flex gap-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            {CATEGORIES.map((item) => {
+              const active = category === item;
+              return (
+                <button
+                  key={item}
+                  type="button"
+                  onClick={() => setCategory(item)}
+                  className={`shrink-0 rounded-full border px-4 py-2.5 text-[10px] font-black uppercase tracking-wider transition ${
+                    active
+                      ? "border-red-600 bg-red-600 text-white"
+                      : "border-white/10 bg-white/[0.03] text-gray-400 hover:border-red-600/60 hover:text-white"
+                  }`}
+                >
+                  {item}
+                </button>
+              );
+            })}
+          </div>
         </div>
 
         {error && (
-          <div className="rounded-xl border border-red-500/20 bg-red-950/20 px-5 py-6 text-center">
+          <div className="rounded-xl border border-red-500/20 bg-red-950/20 px-5 py-8 text-center">
             <p className="text-sm font-bold text-red-400">{error}</p>
             <button
               type="button"
               onClick={() => void loadNews()}
-              className="mt-4 rounded-full bg-red-600 px-5 py-2 text-xs font-black uppercase tracking-wider transition hover:bg-red-500"
+              className="mt-4 rounded-full bg-red-600 px-5 py-2.5 text-xs font-black uppercase tracking-wider hover:bg-red-500"
             >
               Try Again
             </button>
@@ -215,16 +201,13 @@ export default function NewsPage() {
         )}
 
         {loading && (
-          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
             {[1, 2, 3, 4, 5, 6].map((item) => (
-              <div
-                key={item}
-                className="animate-pulse rounded-xl border border-white/[0.07] bg-[#111] p-6"
-              >
+              <div key={item} className="animate-pulse rounded-xl border border-white/10 bg-[#111] p-6">
                 <div className="h-3 w-24 rounded bg-white/10" />
-                <div className="mt-7 h-5 w-full rounded bg-white/10" />
+                <div className="mt-7 h-5 rounded bg-white/10" />
                 <div className="mt-3 h-5 w-3/4 rounded bg-white/10" />
-                <div className="mt-7 h-3 w-full rounded bg-white/[0.06]" />
+                <div className="mt-7 h-3 rounded bg-white/[0.06]" />
                 <div className="mt-2 h-3 w-5/6 rounded bg-white/[0.06]" />
               </div>
             ))}
@@ -232,25 +215,21 @@ export default function NewsPage() {
         )}
 
         {!loading && !error && articles.length === 0 && (
-          <div className="rounded-2xl border border-dashed border-white/10 bg-[#0d0d0d] px-5 py-20 text-center">
-            <div className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-full border border-red-500/20 bg-red-500/[0.07] text-2xl text-red-500">
-              N
-            </div>
+          <div className="rounded-xl border border-dashed border-white/15 bg-[#101010] px-5 py-20 text-center">
             <p className="text-xs font-black uppercase tracking-[0.25em] text-red-500">
               The Newsroom
             </p>
-            <h3 className="mt-3 text-xl font-black uppercase sm:text-2xl">
-              No stories published yet
+            <h3 className="mt-3 text-xl font-black sm:text-2xl">
+              No stories available right now
             </h3>
             <p className="mx-auto mt-3 max-w-md text-sm leading-6 text-gray-500">
-              Fresh entertainment updates will appear here after editorial review
-              and approval.
+              The latest entertainment updates will appear here as they are published.
             </p>
             {category !== "All News" && (
               <button
                 type="button"
                 onClick={() => setCategory("All News")}
-                className="mt-6 rounded-full border border-red-600/50 px-5 py-2.5 text-[10px] font-black uppercase tracking-wider text-red-400 transition hover:bg-red-600 hover:text-white"
+                className="mt-6 rounded-full border border-red-600/50 px-5 py-2.5 text-[10px] font-black uppercase tracking-wider text-red-400 hover:bg-red-600 hover:text-white"
               >
                 View All News
               </button>
@@ -260,19 +239,18 @@ export default function NewsPage() {
 
         {!loading && !error && featuredArticle && (
           <>
-            <div className="mb-5 flex items-center gap-3">
-              <span className="h-2 w-2 rounded-full bg-red-600" />
+            <div className="mb-4 flex items-center gap-3">
+              <span className="h-2 w-2 bg-red-600" />
               <h3 className="text-[10px] font-black uppercase tracking-[0.25em] text-gray-400">
-                Top Story
+                Editor's Spotlight
               </h3>
             </div>
 
-            <article className="group relative mb-12 overflow-hidden rounded-2xl border border-white/[0.09] bg-gradient-to-br from-[#171717] to-[#0d0d0d] p-6 transition duration-300 hover:border-red-600/40 sm:p-10">
-              <div className="pointer-events-none absolute -right-20 -top-20 h-64 w-64 rounded-full bg-red-600/[0.08] blur-[80px] transition group-hover:bg-red-600/[0.14]" />
-
-              <div className="relative max-w-4xl">
-                <div className="mb-6 flex flex-wrap items-center gap-3">
-                  <span className="rounded-full bg-red-600 px-3 py-1.5 text-[9px] font-black uppercase tracking-wider">
+            <article className="group relative mb-12 overflow-hidden rounded-xl border border-white/10 bg-[radial-gradient(ellipse_at_90%_10%,rgba(185,28,28,0.15),transparent_45%),linear-gradient(125deg,#191919,#0b0b0b)] p-6 transition hover:border-red-600/40 sm:p-9 lg:p-12">
+              <div className="pointer-events-none absolute -right-20 -top-20 h-64 w-64 rounded-full bg-red-600/[0.07] blur-[90px]" />
+              <div className="relative max-w-5xl">
+                <div className="mb-5 flex flex-wrap items-center gap-3">
+                  <span className="bg-red-600 px-3 py-1.5 text-[9px] font-black uppercase tracking-wider">
                     {featuredArticle.category}
                   </span>
                   <span className="text-[10px] font-bold uppercase tracking-wider text-gray-500">
@@ -280,21 +258,20 @@ export default function NewsPage() {
                   </span>
                 </div>
 
-                <h2 className="text-2xl font-black leading-tight tracking-tight transition group-hover:text-red-100 sm:text-4xl lg:text-5xl">
+                <h2 className="text-3xl font-black leading-[1.12] tracking-[-0.04em] transition group-hover:text-red-100 sm:text-4xl lg:text-5xl">
                   {featuredArticle.headline}
                 </h2>
 
                 {featuredArticle.summary && (
-                  <p className="mt-5 max-w-3xl text-sm leading-7 text-gray-400 sm:text-base">
+                  <p className="mt-5 max-w-3xl text-sm leading-8 text-gray-400 sm:text-base">
                     {featuredArticle.summary}
                   </p>
                 )}
 
-                <div className="mt-8 flex flex-wrap items-center justify-between gap-4 border-t border-white/[0.08] pt-5">
+                <div className="mt-7 flex flex-wrap items-center justify-between gap-4 border-t border-white/10 pt-5">
                   <span className="text-[10px] font-bold uppercase tracking-wider text-gray-500">
                     Source: {featuredArticle.source_name}
                   </span>
-
                   {safeSourceUrl(featuredArticle.source_url) && (
                     <a
                       href={safeSourceUrl(featuredArticle.source_url)}
@@ -302,7 +279,7 @@ export default function NewsPage() {
                       rel="noopener noreferrer"
                       className="inline-flex items-center gap-2 rounded-full bg-red-600 px-5 py-3 text-[10px] font-black uppercase tracking-wider transition hover:bg-red-500"
                     >
-                      Read Original Story <span aria-hidden="true">ÃƒÂ¢Ã¢â‚¬Â Ã¢â‚¬â€</span>
+                      Read Original Story <span aria-hidden="true">→</span>
                     </a>
                   )}
                 </div>
@@ -311,8 +288,8 @@ export default function NewsPage() {
 
             {remainingArticles.length > 0 && (
               <>
-                <div className="mb-6 flex items-center justify-between border-b border-white/[0.08] pb-4">
-                  <h3 className="text-lg font-black uppercase tracking-tight">
+                <div className="mb-6 flex items-end justify-between border-b border-white/10 pb-4">
+                  <h3 className="text-xl font-black uppercase tracking-tight">
                     Latest Stories<span className="text-red-600">.</span>
                   </h3>
                   <span className="text-[10px] font-bold uppercase tracking-wider text-gray-600">
@@ -323,11 +300,10 @@ export default function NewsPage() {
                 <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
                   {remainingArticles.map((article) => {
                     const sourceUrl = safeSourceUrl(article.source_url);
-
                     return (
                       <article
                         key={article.id}
-                        className="group flex min-h-[260px] flex-col rounded-xl border border-white/[0.08] bg-[#101010] p-6 transition duration-300 hover:-translate-y-1 hover:border-red-600/40 hover:bg-[#141414]"
+                        className="group flex min-h-[270px] flex-col rounded-xl border border-white/[0.09] bg-gradient-to-b from-[#151515] to-[#0c0c0c] p-6 transition duration-300 hover:-translate-y-1 hover:border-red-600/50 hover:shadow-xl hover:shadow-red-950/10"
                       >
                         <div className="mb-5 flex items-center justify-between gap-3">
                           <span className="rounded-full border border-red-600/30 bg-red-600/[0.08] px-3 py-1.5 text-[9px] font-black uppercase tracking-wider text-red-400">
@@ -338,12 +314,12 @@ export default function NewsPage() {
                           </span>
                         </div>
 
-                        <h4 className="text-lg font-black leading-snug tracking-tight transition group-hover:text-red-400">
+                        <h4 className="text-xl font-extrabold leading-snug tracking-[-0.025em] transition group-hover:text-red-400">
                           {article.headline}
                         </h4>
 
                         {article.summary && (
-                          <p className="mt-4 line-clamp-4 text-xs leading-6 text-gray-500">
+                          <p className="mt-4 line-clamp-4 text-sm leading-7 text-gray-400">
                             {article.summary}
                           </p>
                         )}
@@ -352,7 +328,6 @@ export default function NewsPage() {
                           <span className="truncate text-[9px] font-bold uppercase tracking-wider text-gray-600">
                             {article.source_name}
                           </span>
-
                           {sourceUrl && (
                             <a
                               href={sourceUrl}
@@ -360,7 +335,7 @@ export default function NewsPage() {
                               rel="noopener noreferrer"
                               className="shrink-0 text-[9px] font-black uppercase tracking-wider text-red-500 transition hover:text-red-300"
                             >
-                              Read More ÃƒÂ¢Ã¢â‚¬Â Ã¢â‚¬â€
+                              Read More →
                             </a>
                           )}
                         </div>
@@ -374,16 +349,16 @@ export default function NewsPage() {
         )}
       </section>
 
-      <footer className="mt-16 border-t border-white/[0.08] bg-[#090909]">
-        <div className="mx-auto flex max-w-[1450px] flex-col items-center justify-between gap-4 px-4 py-8 text-center sm:flex-row sm:px-7 sm:text-left lg:px-10">
+      <footer className="mt-12 border-t border-white/10 bg-[#090909]">
+        <div className="mx-auto flex max-w-[1400px] flex-col items-center justify-between gap-4 px-4 py-8 text-center sm:flex-row sm:px-7 sm:text-left lg:px-10">
           <Link href="/" className="text-sm font-black tracking-tight">
             MOVIES <span className="text-red-600">DEKH</span>
           </Link>
           <p className="text-[9px] font-bold uppercase tracking-wider text-gray-600">
-            Ãƒâ€šÃ‚Â© 2026 MOVIES DEKH. ALL RIGHTS RESERVED.
+            © 2026 MOVIES DEKH. ALL RIGHTS RESERVED.
           </p>
           <Link href="/" className="text-[10px] font-bold text-gray-500 transition hover:text-red-500">
-            Back to Home ÃƒÂ¢Ã¢â‚¬Â Ã¢â‚¬Ëœ
+            Back to Home →
           </Link>
         </div>
       </footer>
