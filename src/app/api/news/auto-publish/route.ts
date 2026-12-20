@@ -1,6 +1,6 @@
 
 import { NextRequest, NextResponse } from "next/server";
-import { GoogleGenAI } from "@google/genai";
+
 import {
   collectNewsSources,
   type NewsSourceItem,
@@ -9,7 +9,7 @@ import { createNewsServiceClient } from "@/lib/news-server";
 
 export const maxDuration = 60;
 
-const MODEL = "gemini-3.5-flash-lite";
+const MODEL = "@cf/openai/gpt-oss-120b";
 const MAX_ARTICLES_PER_RUN = 3;
 const MAX_ARTICLE_AGE_HOURS = 36;
 
@@ -89,72 +89,89 @@ function parseGeneratedNews(value: string): GeneratedNews | null {
   }
 }
 
-async function generateHindiArticle(
-  ai: GoogleGenAI,
+async function generateEnglishArticle(
+  accountId: string,
+  apiToken: string,
   article: NewsSourceItem
 ): Promise<GeneratedNews | null> {
   try {
-    const response = await ai.models.generateContent({
-      model: MODEL,
-      contents: `
-तुम MOVIES DEKH के हिंदी मनोरंजन न्यूज़ लेखक हो।
-
-दिए गए RSS headline और summary के आधार पर मौलिक हिंदी न्यूज़ रिपोर्ट लिखो।
-
-नियम:
-1. केवल दी गई जानकारी का उपयोग करो।
-2. कोई नया तथ्य, तारीख, आंकड़ा या बयान मत गढ़ो।
-3. जानकारी अधूरी हो तो अनुमान मत लगाओ।
-4. मूल publisher के वाक्य कॉपी मत करो।
-5. स्पष्ट और स्वाभाविक हिंदी लिखो।
-6. Headline संक्षिप्त और सटीक रखो।
-7. Summary लगभग 100-180 हिंदी शब्दों की हो।
-8. Clickbait या अपुष्ट दावे मत जोड़ो।
-9. केवल valid JSON दो।
-10. अगर दी गई जानकारी से पूरी रिपोर्ट नहीं बन सकती, तो अनुमान लगाने के बजाय छोटी लेकिन तथ्यात्मक रिपोर्ट लिखो।
+    const response = await fetch(
+      `https://api.cloudflare.com/client/v4/accounts/${accountId}/ai/v1/chat/completions`,
+      {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${apiToken}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          model: MODEL,
+          messages: [
+            {
+              role: "system",
+              content: `You are the English-language entertainment news editor for MOVIES DEKH.
+Write original, clear and professional entertainment news.
+Use only facts explicitly present in the supplied source information.
+Never invent dates, figures, quotes, announcements, cast details or developments.
+Do not add speculation or unsupported claims.
+Do not copy the publisher's wording.
+Write entirely in natural English.
+Return only valid JSON with exactly two string fields: headline and summary.
+The summary should be factual and approximately 100-180 words.
+If information is insufficient, do not invent missing details.`,
+            },
+            {
+              role: "user",
+              content: `Prepare an original news report using these source details:
 
 Category: ${article.category}
 Original headline: ${article.headline}
 Original source summary: ${article.summary}
 Publisher: ${article.sourceName}
 
-JSON format:
-{"headline":"हिंदी शीर्षक","summary":"हिंदी न्यूज़ रिपोर्ट"}
-`,
-      config: {
-        responseMimeType: "application/json",
-      },
-    });
+Return JSON only:
+{"headline":"English headline","summary":"English news report"}`,
+            },
+          ],
+          response_format: { type: "json_object" },
+          max_tokens: 1200,
+          temperature: 0.2,
+        }),
+      }
+    );
 
-    if (!response.text) {
-      console.error(
-        "Gemini returned empty response for:",
-        article.headline
-      );
+    const responseText = await response.text();
+
+    if (!response.ok) {
+      console.error("Cloudflare AI request failed:", response.status, responseText.slice(0, 1000));
       return null;
     }
 
-    const generated = parseGeneratedNews(response.text);
+    const payload = JSON.parse(responseText) as {
+      choices?: Array<{ message?: { content?: string | null } }>;
+    };
+
+    const generatedText = payload.choices?.[0]?.message?.content;
+
+    if (!generatedText) {
+      console.error("Cloudflare AI returned empty content.");
+      return null;
+    }
+
+    const generated = parseGeneratedNews(generatedText);
 
     if (!generated) {
-      console.error(
-        "Gemini generated content failed validation for:",
-        article.headline,
-        response.text.slice(0, 1000)
-      );
+      console.error("Cloudflare AI content validation failed:", generatedText.slice(0, 1000));
     }
 
     return generated;
   } catch (error) {
     console.error(
-      "Gemini generation error for:",
-      article.headline,
+      "Cloudflare AI generation error:",
       error instanceof Error ? error.message : String(error)
     );
     return null;
   }
 }
-
 export async function GET() {
   return NextResponse.json(
     { success: false, error: "Use POST for this endpoint." },
@@ -171,15 +188,15 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    const apiKey = process.env.GEMINI_API_KEY;
+    const accountId = process.env.CLOUDFLARE_ACCOUNT_ID;
+    const apiToken = process.env.CLOUDFLARE_API_TOKEN;
 
-    if (!apiKey) {
+    if (!accountId || !apiToken) {
       return NextResponse.json(
-        { success: false, error: "Gemini API key is missing." },
+        { success: false, error: "Cloudflare AI credentials are missing." },
         { status: 500 }
       );
     }
-
     const publishRequested =
       request.nextUrl.searchParams.get("mode") === "publish";
 
@@ -189,7 +206,7 @@ export async function POST(request: NextRequest) {
     const publishMode = publishRequested && publishingEnabled;
 
     const supabase = createNewsServiceClient();
-    const ai = new GoogleGenAI({ apiKey });
+
 
     const collected = await collectNewsSources();
 
@@ -251,7 +268,7 @@ export async function POST(request: NextRequest) {
           continue;
         }
 
-        const generated = await generateHindiArticle(ai, article);
+        const generated = await generateEnglishArticle(accountId, apiToken, article);
 
         if (!generated) {
           skipped++;
