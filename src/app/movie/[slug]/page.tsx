@@ -46,20 +46,6 @@ function isValidHttpUrl(value: string) {
   }
 }
 
-function getOfficialSearchUrl(platform: string, title: string) {
-  const query = encodeURIComponent(title);
-
-  const urls: Record<string, string> = {
-    Netflix: `https://www.netflix.com/search?q=${query}`,
-    "Prime Video": `https://www.primevideo.com/search/ref=atv_nb_sr?phrase=${query}`,
-    JioHotstar: `https://www.hotstar.com/in/explore?search_query=${query}`,
-    ZEE5: `https://www.zee5.com/search?q=${query}`,
-    SonyLIV: `https://www.sonyliv.com/search/${query}`,
-  };
-
-  return urls[platform] || "";
-}
-
 function getPlatformStyle(name: string) {
   const styles: Record<string, string> = {
     Netflix: "bg-[#B20710] hover:bg-[#8f0610]",
@@ -214,6 +200,88 @@ const description = cleanStory
   };
 }
 
+
+// Fetch verified season and episode information from TMDB.
+async function getSeriesSeasons(tmdbId: number | null, isSeries: boolean) {
+  if (!isSeries || !tmdbId || !Number.isInteger(Number(tmdbId))) {
+    return [];
+  }
+
+  const accessToken =
+    process.env.TMDB_READ_ACCESS_TOKEN ||
+    process.env.TMDB_ACCESS_TOKEN;
+
+  const apiKey = process.env.TMDB_API_KEY;
+
+  if (!accessToken && !apiKey) return [];
+
+  const headers: HeadersInit = accessToken
+    ? {
+        Authorization: `Bearer ${accessToken}`,
+        accept: "application/json",
+      }
+    : {};
+
+  const authQuery = !accessToken && apiKey
+    ? `?api_key=${encodeURIComponent(apiKey)}`
+    : "?language=en-US";
+
+  const baseUrl = `https://api.themoviedb.org/3/tv/${tmdbId}`;
+
+  try {
+    const detailsResponse = await fetch(
+      `${baseUrl}${authQuery}`,
+      { headers, next: { revalidate: 3600 } }
+    );
+
+    if (!detailsResponse.ok) return [];
+
+    const details = await detailsResponse.json();
+
+    const seasons = (details.seasons || []).filter(
+      (season: any) =>
+        Number(season.season_number) > 0 &&
+        Number(season.episode_count) > 0
+    );
+
+    return await Promise.all(
+      seasons.map(async (season: any) => {
+        try {
+          const seasonResponse = await fetch(
+            `${baseUrl}/season/${season.season_number}${authQuery}`,
+            { headers, next: { revalidate: 3600 } }
+          );
+
+          if (!seasonResponse.ok) return null;
+
+          const seasonData = await seasonResponse.json();
+
+          return {
+            season_number: seasonData.season_number,
+            name: seasonData.name || `Season ${season.season_number}`,
+            air_date: seasonData.air_date || "",
+            episodes: (seasonData.episodes || []).map((episode: any) => ({
+              id: episode.id,
+              episode_number: episode.episode_number,
+              name: episode.name || `Episode ${episode.episode_number}`,
+              overview: episode.overview || "",
+              air_date: episode.air_date || "",
+              runtime: episode.runtime || null,
+              still_path: episode.still_path
+                ? `https://image.tmdb.org/t/p/w500${episode.still_path}`
+                : "",
+            })),
+          };
+        } catch {
+          return null;
+        }
+      })
+    ).then((items) => items.filter(Boolean));
+  } catch (error) {
+    console.error("TMDB season fetch error:", error);
+    return [];
+  }
+}
 export default async function MovieDetails({
   params,
 }: {
@@ -223,7 +291,7 @@ export default async function MovieDetails({
 
   const { data: movie, error } = await supabase
     .from("movies")
-    .select("id, title, slug, year, category, content_type, genre, language, story, poster, backdrop, tagline, rating, release_date, runtime, certification, director, production_companies, screenshots, trailer_url, platforms, platform_links, viewing_url, box_office_india_net, box_office_india_gross, box_office_worldwide, box_office_budget, box_office_status")
+    .select("id, tmdb_id, title, slug, year, category, content_type, genre, language, story, poster, backdrop, tagline, rating, release_date, runtime, certification, director, production_companies, screenshots, trailer_url, platforms, platform_links, viewing_url, box_office_india_net, box_office_india_gross, box_office_worldwide, box_office_budget, box_office_status")
     .eq("slug", slug)
     .maybeSingle();
 
@@ -232,6 +300,15 @@ export default async function MovieDetails({
   }
 
   if (!movie) notFound();
+
+  const isSeriesContent = /TV_SHOW|WEB_SERIES|TV SHOW|TV SERIES|SERIES/i.test(
+    String(movie.content_type || movie.category || "")
+  );
+
+  const seriesSeasons = await getSeriesSeasons(
+    movie.tmdb_id ? Number(movie.tmdb_id) : null,
+    isSeriesContent
+  );
 
   // Load independent movie-page data queries in parallel.
   const [
@@ -355,67 +432,109 @@ export default async function MovieDetails({
       ? getYouTubeEmbed(movie.trailer_url)
       : null;
 
-  // OTT LINKS
+  // OTT LINKS - VERIFIED DIRECT LINKS + OFFICIAL SEARCH FALLBACKS
   const savedLinks: PlatformLink[] = Array.isArray(movie.platform_links)
     ? movie.platform_links
     : [];
 
-  const availablePlatforms: string[] = Array.isArray(movie.platforms)
-    ? movie.platforms
+  const verifiedSavedLinks = savedLinks.filter((item) => {
+    if (
+      !item ||
+      typeof item.name !== "string" ||
+      typeof item.url !== "string"
+    ) return false;
+
+    try {
+      const url = new URL(item.url.trim());
+      if (url.protocol !== "https:") return false;
+
+      const host = url.hostname.toLowerCase();
+      const path = url.pathname.toLowerCase();
+
+      const isNetflix =
+        host === "netflix.com" && /^\/title\/\d+/.test(path);
+
+      const isPrime =
+        (host === "primevideo.com" || host === "amazon.com") &&
+        (/\/detail\//.test(path) || /\/gp\/video\/detail\//.test(path));
+
+      const isHotstar =
+        host === "hotstar.com" && /^\/in\/(movies|shows)\//.test(path);
+
+      const isZee5 =
+        host === "zee5.com" &&
+        /^\/(movies|tvshows|web-series)\/details\//.test(path);
+
+      const isSonyLIV =
+        host === "sonyliv.com" && /^\/(movies|shows)\//.test(path);
+
+      const hasSearchQuery = [
+        "q",
+        "phrase",
+        "search_query"
+      ].some((key) => url.searchParams.has(key));
+
+      return (
+        !hasSearchQuery &&
+        (isNetflix || isPrime || isHotstar || isZee5 || isSonyLIV)
+      );
+    } catch {
+      return false;
+    }
+  });
+
+  const titleQuery = encodeURIComponent(String(movie.title || "").trim());
+
+  const platformSearches = [
+    {
+      name: "Netflix",
+      label: "SEARCH ON NETFLIX",
+      url: `https://www.netflix.com/search?q=${titleQuery}`,
+    },
+    {
+      name: "Prime Video",
+      label: "SEARCH ON PRIME VIDEO",
+      url: `https://www.primevideo.com/search/ref=atv_nb_sr?phrase=${titleQuery}`,
+    },
+    {
+      name: "JioHotstar",
+      label: "SEARCH ON JIOHOTSTAR",
+      url: `https://www.hotstar.com/in/explore?search_query=${titleQuery}`,
+    },
+    {
+      name: "ZEE5",
+      label: "SEARCH ON ZEE5",
+      url: `https://www.zee5.com/search?q=${titleQuery}`,
+    },
+    {
+      name: "SonyLIV",
+      label: "SEARCH ON SONYLIV",
+      url: `https://www.sonyliv.com/search/${titleQuery}`,
+    },
+  ];
+
+  const availablePlatformNames = Array.isArray(movie.platforms)
+    ? movie.platforms.map((name: unknown) => String(name).trim().toLowerCase())
     : [];
 
-  const directWatchLinks = savedLinks
-    .filter(
-      (item) =>
-        item &&
-        typeof item.name === "string" &&
-        item.name.trim() &&
-        typeof item.url === "string" &&
-        isValidHttpUrl(item.url.trim())
+  const watchLinks = platformSearches
+    .filter((platform) =>
+      availablePlatformNames.includes(platform.name.toLowerCase())
     )
-    .map((item) => ({
-      name: item.name.trim(),
-      label: item.label?.trim() || "WATCH NOW",
-      url: item.url.trim(),
-    }));
+    .map((platform) => {
+      const directLink = verifiedSavedLinks.find(
+        (item) =>
+          item.name.trim().toLowerCase() === platform.name.toLowerCase()
+      );
 
-  const directPlatformNames = new Set(
-    directWatchLinks.map((item) => item.name.toLowerCase())
-  );
-
-  const fallbackWatchLinks = availablePlatforms
-    .filter(
-      (platform) =>
-        typeof platform === "string" &&
-        platform.trim() &&
-        !directPlatformNames.has(platform.trim().toLowerCase())
-    )
-    .map((platform) => ({
-      name: platform.trim(),
-      label: `FIND ON ${platform.trim().toUpperCase()}`,
-      url: getOfficialSearchUrl(platform.trim(), movie.title),
-    }))
-    .filter((item) => item.url && isValidHttpUrl(item.url));
-
-  const watchLinks = [...directWatchLinks, ...fallbackWatchLinks];
-
-  const officialViewingUrl =
-    typeof movie.viewing_url === "string" &&
-    isValidHttpUrl(movie.viewing_url.trim())
-      ? movie.viewing_url.trim()
-      : "";
-
-  if (
-    officialViewingUrl &&
-    !watchLinks.some((item) => item.url === officialViewingUrl)
-  ) {
-    watchLinks.unshift({
-      name: availablePlatforms[0] || "Official Streaming",
-      label: "WATCH NOW",
-      url: officialViewingUrl,
+      return directLink
+        ? {
+            name: platform.name,
+            label: directLink.label?.trim() || "WATCH NOW",
+            url: directLink.url.trim(),
+          }
+        : platform;
     });
-  }
-
   // POSTER AND BACKDROP
   const posterIsValid =
     typeof movie.poster === "string" && isValidHttpUrl(movie.poster);
@@ -486,19 +605,24 @@ export default async function MovieDetails({
         </div>
       </header>
 
-      {/* CINEMATIC HERO */}
+      {/* CINEMATIC HERO - REDESIGNED */}
       <section
-        className="relative border-b border-white/10 bg-cover bg-center"
+        className="relative isolate overflow-hidden border-b border-white/10 bg-[#080808]"
         style={heroBackground}
       >
-        <div className="mx-auto grid max-w-7xl gap-8 px-4 py-12 sm:px-6 sm:py-16 md:grid-cols-[280px_1fr] md:items-center md:gap-12 md:py-20">
-          {/* POSTER */}
-          <div className="mx-auto w-full max-w-[230px] md:max-w-[280px]">
-            <div className="group relative overflow-hidden rounded-2xl border border-white/15 bg-[#151515] shadow-[0_20px_70px_rgba(0,0,0,.7)]">
+        <div className="absolute inset-0 -z-10 bg-gradient-to-r from-[#080808] via-[#080808]/95 to-[#080808]/60" />
+        <div className="absolute inset-0 -z-10 bg-gradient-to-t from-[#080808] via-transparent to-black/30" />
+
+        <div className="mx-auto grid max-w-7xl items-center gap-8 px-4 py-12 sm:px-6 sm:py-16 md:grid-cols-[300px_1fr] md:gap-14 md:py-20">
+          <div className="mx-auto w-full max-w-[245px] md:max-w-[300px]">
+            <div className="group relative overflow-hidden rounded-2xl border border-white/15 bg-[#151515] shadow-[0_25px_90px_rgba(0,0,0,.8)]">
               {posterIsValid ? (
-                <img loading="eager" fetchPriority="high" decoding="async"
+                <img
                   src={movie.poster}
                   alt={movie.title}
+                  loading="eager"
+                  fetchPriority="high"
+                  decoding="async"
                   className="aspect-[2/3] w-full object-cover transition duration-700 group-hover:scale-105"
                 />
               ) : (
@@ -506,122 +630,95 @@ export default async function MovieDetails({
                   Poster Not Available
                 </div>
               )}
-
-              <div className="absolute inset-0 border border-white/10" />
+              <div className="pointer-events-none absolute inset-0 ring-1 ring-inset ring-white/10" />
+              <div className="absolute bottom-0 left-0 right-0 h-20 bg-gradient-to-t from-black/60 to-transparent" />
             </div>
+            <p className="mt-4 text-center text-[10px] font-bold uppercase tracking-[0.3em] text-gray-500">
+              MOVIES DEKH EXCLUSIVE
+            </p>
           </div>
 
-          {/* DETAILS */}
-          <div className="flex flex-col justify-center">
+          <div className="min-w-0">
             <div className="mb-5 flex flex-wrap items-center gap-2">
-              <span className="rounded bg-red-600 px-3 py-1 text-[10px] font-black uppercase tracking-widest">
+              <span className="rounded-md bg-red-600 px-3 py-1.5 text-[10px] font-black uppercase tracking-[0.18em] shadow-lg shadow-red-950/40">
                 {movieType}
               </span>
-
               {movie.language && (
-                <span className="rounded border border-white/20 bg-black/30 px-3 py-1 text-[10px] font-bold uppercase tracking-widest text-gray-300">
+                <span className="rounded-md border border-white/20 bg-black/40 px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-gray-300">
                   {movie.language}
                 </span>
               )}
-
               {movie.certification && (
-                <span className="rounded border border-yellow-500/40 bg-yellow-500/10 px-3 py-1 text-[10px] font-bold uppercase tracking-widest text-yellow-400">
+                <span className="rounded-md border border-yellow-500/40 bg-yellow-500/10 px-3 py-1.5 text-[10px] font-bold text-yellow-400">
                   {movie.certification}
                 </span>
               )}
             </div>
 
-            <h2 className="max-w-4xl text-4xl font-black leading-tight tracking-tight sm:text-5xl lg:text-6xl">
+            <h2 className="max-w-4xl text-4xl font-black leading-[1.08] tracking-tight text-white sm:text-5xl lg:text-7xl">
               {movie.title}
             </h2>
 
             {movie.tagline && (
-              <p className="mt-3 text-base italic text-gray-400">
+              <p className="mt-4 text-base italic text-gray-300 sm:text-lg">
                 {movie.tagline}
               </p>
             )}
 
-            <div className="mt-6 flex flex-wrap gap-3">
-              <div className="flex items-center gap-2 rounded-lg border border-yellow-500/20 bg-yellow-500/10 px-4 py-3">
-                <span className="text-xl text-yellow-400">★</span>
+            <div className="mt-7 flex flex-wrap items-center gap-3">
+              <div className="flex items-center gap-3 rounded-xl border border-yellow-500/25 bg-yellow-500/10 px-4 py-3">
+                <span className="text-2xl text-yellow-400">★</span>
                 <div>
-                  <p className="text-lg font-black text-yellow-400">
-                    {movie.rating || "N/A"}
-                  </p>
-                  <p className="text-[9px] font-bold uppercase tracking-widest text-gray-400">
-                    Rating
-                  </p>
+                  <p className="text-xl font-black text-yellow-400">{movie.rating || "N/A"}</p>
+                  <p className="text-[9px] font-bold uppercase tracking-widest text-gray-400">Rating</p>
                 </div>
               </div>
-
-              <div className="rounded-lg border border-white/10 bg-white/5 px-4 py-3">
-                <p className="text-lg font-black">{movie.year || "N/A"}</p>
-                <p className="text-[9px] font-bold uppercase tracking-widest text-gray-400">
-                  Release Year
-                </p>
+              <div className="rounded-xl border border-white/10 bg-black/40 px-4 py-3">
+                <p className="text-lg font-black text-white">{movie.year || "N/A"}</p>
+                <p className="text-[9px] font-bold uppercase tracking-widest text-gray-500">Release Year</p>
               </div>
-
-              <div className="rounded-lg border border-white/10 bg-white/5 px-4 py-3">
-                <p className="text-lg font-black">
-                  {movie.runtime || "N/A"}
-                </p>
-                <p className="text-[9px] font-bold uppercase tracking-widest text-gray-400">
-                  Runtime
-                </p>
+              <div className="rounded-xl border border-white/10 bg-black/40 px-4 py-3">
+                <p className="text-lg font-black text-white">{movie.runtime ? `${movie.runtime} min` : "N/A"}</p>
+                <p className="text-[9px] font-bold uppercase tracking-widest text-gray-500">Runtime</p>
               </div>
             </div>
 
-            <div className="mt-7 grid grid-cols-2 gap-x-6 gap-y-5 rounded-xl border border-white/10 bg-black/40 p-5 sm:grid-cols-3">
-              <InfoItem
-                label="Genre"
-                value={movie.genre || movie.category || "Not added"}
-              />
-
-              <InfoItem
-                label="Language"
-                value={movie.language || "Not added"}
-              />
-
-              <InfoItem
-                label="Director / Creator"
-                value={movie.director || "Not added"}
-              />
-
-              <InfoItem
-                label="Release Date"
-                value={movie.release_date || "Not added"}
-              />
-
-              <InfoItem
-                label="Certification"
-                value={movie.certification || "Not added"}
-              />
-
-              <InfoItem
-                label="Content Type"
-                value={movieType}
-              />
+            <div className="mt-7 grid grid-cols-2 gap-x-5 gap-y-5 rounded-2xl border border-white/10 bg-black/45 p-5 backdrop-blur-md sm:grid-cols-3 sm:p-6">
+              <InfoItem label="Genre" value={movie.genre || movie.category || "Not added"} />
+              <InfoItem label="Language" value={movie.language || "Not added"} />
+              <InfoItem label="Director / Creator" value={movie.director || "Not added"} />
+              <InfoItem label="Release Date" value={movie.release_date || "Not added"} />
+              <InfoItem label="Certification" value={movie.certification || "Not added"} />
+              <InfoItem label="Content Type" value={movieType} />
             </div>
 
             <div className="mt-8 flex flex-wrap gap-3">
               <a
                 href="#available-platforms"
-                className="rounded-lg bg-red-600 px-6 py-3 text-sm font-black uppercase tracking-wide transition hover:bg-red-700"
+                className="inline-flex items-center justify-center gap-2 rounded-lg bg-red-600 px-6 py-3.5 text-xs font-black uppercase tracking-wider text-white shadow-lg shadow-red-950/40 transition hover:-translate-y-0.5 hover:bg-red-700"
               >
-                Find Where to Watch ↗
+                Watch Now <span>↗</span>
               </a>
-
-              <a
-                href="#story"
-                className="rounded-lg border border-white/20 px-6 py-3 text-sm font-bold transition hover:border-white hover:bg-white/10"
-              >
-                Explore Details ↓
-              </a>
+              {trailerEmbed && (
+                <a
+                  href="#official-trailer"
+                  className="inline-flex items-center justify-center gap-2 rounded-lg border border-white/20 bg-white/5 px-6 py-3.5 text-xs font-black uppercase tracking-wider text-white transition hover:border-white/50 hover:bg-white/10"
+                >
+                  ▶ Watch Trailer
+                </a>
+              )}
+              {isSeries && seriesSeasons.length > 0 && (
+                <a
+                  href="#series-seasons"
+                  className="inline-flex items-center justify-center gap-2 rounded-lg border border-red-500/40 bg-red-500/10 px-6 py-3.5 text-xs font-black uppercase tracking-wider text-red-300 transition hover:bg-red-500/20"
+                >
+                  View Episodes ↓
+                </a>
+              )}
             </div>
           </div>
         </div>
       </section>
-
       {/* BREADCRUMB */}
       <div className="mx-auto max-w-7xl px-4 pt-7 sm:px-6">
         <p className="text-xs text-gray-500">
@@ -633,21 +730,165 @@ export default async function MovieDetails({
         </p>
       </div>
 
-      {/* STORY */}
+      {/* STORY - PREMIUM EDITORIAL REDESIGN */}
       <section
         id="story"
-        className="mx-auto mt-12 max-w-7xl px-4 sm:px-6"
+        className="mx-auto mt-16 max-w-7xl px-4 sm:px-6"
       >
-        <SectionTitle eyebrow="About the title" title="Movie Story" />
+        <div className="mb-7 flex items-end justify-between gap-4 border-b border-white/10 pb-5">
+          <div>
+            <p className="mb-2 text-[10px] font-black uppercase tracking-[0.35em] text-red-500">
+              Inside the story
+            </p>
+            <h2 className="text-2xl font-black tracking-tight text-white sm:text-3xl">
+              The <span className="text-red-500">Story</span>
+            </h2>
+          </div>
+          <span className="hidden text-xs font-bold uppercase tracking-widest text-gray-600 sm:block">
+            MOVIES DEKH ORIGINAL
+          </span>
+        </div>
 
-        <div className="rounded-2xl border border-white/10 bg-gradient-to-br from-[#171717] to-[#0e0e0e] p-6 sm:p-8">
-          <h3 className="mb-4 text-xl font-extrabold">{movie.title}</h3>
+        <div className="relative overflow-hidden rounded-3xl border border-white/10 bg-[#101010]">
+          <div className="absolute left-0 top-0 h-full w-1 bg-red-600" />
+          <div className="grid gap-8 p-6 sm:p-9 lg:grid-cols-[220px_1fr] lg:gap-12 lg:p-12">
+            <div className="hidden lg:block">
+              <p className="text-7xl font-black leading-none text-white/[0.06]">
+                MD
+              </p>
+              <div className="mt-5 h-1 w-12 rounded-full bg-red-600" />
+              <p className="mt-4 text-[10px] font-bold uppercase tracking-[0.25em] text-gray-500">
+                {isSeries ? "Series Story" : "Movie Story"}
+              </p>
+            </div>
 
-          <p className="whitespace-pre-line text-sm leading-8 text-gray-300 sm:text-base">
-            {movie.story || "Movie story will be added soon."}
-          </p>
+            <div className="min-w-0">
+              <h3 className="mb-5 text-xl font-extrabold text-white sm:text-2xl">
+                {movie.title}
+              </h3>
+              <p className="whitespace-pre-line text-sm leading-8 text-gray-300 sm:text-base sm:leading-9">
+                {movie.story || "The story and details will be added soon."}
+              </p>
+            </div>
+          </div>
         </div>
       </section>
+
+      {/* SERIES SEASONS AND EPISODES - CINEMATIC REDESIGN */}
+      {isSeries && seriesSeasons.length > 0 && (
+        <section
+          id="series-seasons"
+          className="mx-auto mt-20 max-w-7xl px-4 sm:px-6"
+        >
+          <div className="mb-8 flex flex-wrap items-end justify-between gap-4 border-b border-white/10 pb-5">
+            <div>
+              <p className="mb-2 text-[10px] font-black uppercase tracking-[0.35em] text-red-500">
+                Your episode guide
+              </p>
+              <h2 className="text-2xl font-black tracking-tight text-white sm:text-3xl">
+                Seasons <span className="text-red-500">&</span> Episodes
+              </h2>
+              <p className="mt-2 text-xs text-gray-500">
+                Explore every season and discover every episode.
+              </p>
+            </div>
+
+            <div className="rounded-xl border border-white/10 bg-white/[0.04] px-4 py-3">
+              <p className="text-xl font-black text-white">
+                {seriesSeasons.length}
+              </p>
+              <p className="text-[9px] font-bold uppercase tracking-widest text-gray-500">
+                Seasons
+              </p>
+            </div>
+          </div>
+
+          <div className="space-y-5">
+            {seriesSeasons.map((season: any, index: number) => (
+              <details
+                key={season.season_number}
+                open={index === 0}
+                className="group overflow-hidden rounded-2xl border border-white/10 bg-[#101010] transition-colors duration-300 hover:border-red-600/40"
+              >
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-4 p-5 sm:p-7">
+                  <div className="flex min-w-0 items-center gap-4 sm:gap-6">
+                    <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl border border-red-600/30 bg-red-600/10 text-xl font-black text-red-500 sm:h-16 sm:w-16">
+                      {String(season.season_number).padStart(2, "0")}
+                    </div>
+
+                    <div className="min-w-0">
+                      <p className="text-lg font-black text-white sm:text-xl">
+                        {season.name}
+                      </p>
+                      <p className="mt-1 text-xs text-gray-500">
+                        {season.episodes.length} Episodes
+                        {season.air_date
+                          ? ` • ${season.air_date.slice(0, 4)}`
+                          : ""}
+                      </p>
+                    </div>
+                  </div>
+
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-white/15 text-lg text-red-500 transition duration-300 group-open:rotate-180 group-open:border-red-500">
+                    ↓
+                  </span>
+                </summary>
+
+                <div className="border-t border-white/10 bg-black/20 p-4 sm:p-6">
+                  <div className="grid gap-4 md:grid-cols-2">
+                    {season.episodes.map((episode: any) => (
+                      <article
+                        key={episode.id}
+                        className="group/episode overflow-hidden rounded-xl border border-white/10 bg-[#151515] transition duration-300 hover:-translate-y-1 hover:border-red-600/50"
+                      >
+                        <div className="relative overflow-hidden bg-[#202020]">
+                          {episode.still_path ? (
+                            <img
+                              src={episode.still_path}
+                              alt={episode.name}
+                              loading="lazy"
+                              className="aspect-video w-full object-cover transition duration-500 group-hover/episode:scale-105"
+                            />
+                          ) : (
+                            <div className="flex aspect-video w-full items-center justify-center text-xs font-bold tracking-widest text-gray-600">
+                              EPISODE {episode.episode_number}
+                            </div>
+                          )}
+
+                          <div className="absolute bottom-0 left-0 right-0 h-20 bg-gradient-to-t from-black/90 to-transparent" />
+
+                          <span className="absolute bottom-3 left-4 rounded-md bg-red-600 px-2.5 py-1 text-[9px] font-black uppercase tracking-wider text-white">
+                            Episode {episode.episode_number}
+                          </span>
+                        </div>
+
+                        <div className="p-4 sm:p-5">
+                          <h4 className="text-base font-extrabold text-white transition group-hover/episode:text-red-400">
+                            {episode.name}
+                          </h4>
+
+                          <p className="mt-2 text-xs leading-6 text-gray-400">
+                            {episode.overview || "Episode description not available."}
+                          </p>
+
+                          <div className="mt-4 flex flex-wrap gap-3 border-t border-white/10 pt-3 text-[10px] font-semibold uppercase tracking-wider text-gray-500">
+                            {episode.air_date && (
+                              <span>{episode.air_date}</span>
+                            )}
+                            {episode.runtime && (
+                              <span>{episode.runtime} min</span>
+                            )}
+                          </div>
+                        </div>
+                      </article>
+                    ))}
+                  </div>
+                </div>
+              </details>
+            ))}
+          </div>
+        </section>
+      )}
 
       {/* DAILY BOX OFFICE TRACKER */}
       <section className="mx-auto mt-14 max-w-7xl px-4 sm:px-6">
@@ -860,48 +1101,88 @@ export default async function MovieDetails({
         </section>
       )}
 
-      {/* SCREENSHOTS */}
-      <section className="mx-auto mt-14 max-w-7xl px-4 sm:px-6">
-        <SectionTitle
-          eyebrow="Inside the title"
-          title="Movie Screenshots"
-        />
+      {/* CINEMATIC SCREENSHOTS GALLERY */}
+      <section className="mx-auto mt-20 max-w-7xl px-4 sm:px-6">
+        <div className="mb-7 flex items-end justify-between gap-4 border-b border-white/10 pb-5">
+          <div>
+            <p className="mb-2 text-[10px] font-black uppercase tracking-[0.35em] text-red-500">
+              Visual experience
+            </p>
+            <h2 className="text-2xl font-black text-white sm:text-3xl">
+              Inside <span className="text-red-500">the Frame</span>
+            </h2>
+          </div>
+          <span className="text-xs font-bold text-gray-500">
+            {screenshots.length} Images
+          </span>
+        </div>
 
         {screenshots.length > 0 ? (
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div className="grid gap-4 sm:grid-cols-2">
             {screenshots.map((url, index) => (
               <div
                 key={`${url}-${index}`}
-                className="group overflow-hidden rounded-xl border border-white/10 bg-[#151515]"
+                className="group relative overflow-hidden rounded-2xl border border-white/10 bg-[#111]"
               >
-                <img loading="lazy" decoding="async"
+                <img
+                  loading="lazy"
+                  decoding="async"
                   src={url}
                   alt={`${movie.title} screenshot ${index + 1}`}
-                  className="aspect-video w-full object-cover transition duration-500 group-hover:scale-[1.03]"
+                  className="aspect-video w-full object-cover transition duration-700 group-hover:scale-105"
                 />
+                <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent opacity-70" />
+                <span className="absolute bottom-4 left-4 rounded-md border border-white/20 bg-black/60 px-3 py-1.5 text-[9px] font-black uppercase tracking-widest text-white">
+                  Frame {String(index + 1).padStart(2, "0")}
+                </span>
               </div>
             ))}
           </div>
         ) : (
-          <div className="rounded-xl border border-dashed border-white/15 bg-[#111] p-12 text-center">
-            <p className="text-3xl">🎬</p>
-            <p className="mt-3 text-sm text-gray-500">
-              Screenshots will be added soon.
+          <div className="rounded-2xl border border-dashed border-white/15 bg-[#101010] p-12 text-center">
+            <p className="text-4xl">🎬</p>
+            <p className="mt-4 text-sm font-bold text-gray-400">
+              Visuals coming soon
+            </p>
+            <p className="mt-2 text-xs text-gray-600">
+              Screenshots will appear here when available.
             </p>
           </div>
         )}
       </section>
 
-      {/* TRAILER */}
-      <section className="mx-auto mt-14 max-w-7xl px-4 sm:px-6">
-        <SectionTitle
-          eyebrow="Watch the preview"
-          title="Official Trailer"
-        />
+      {/* THEATRE STYLE TRAILER */}
+      <section
+        id="official-trailer"
+        className="mx-auto mt-20 max-w-7xl px-4 sm:px-6"
+      >
+        <div className="mb-7">
+          <p className="mb-2 text-[10px] font-black uppercase tracking-[0.35em] text-red-500">
+            Official preview
+          </p>
+          <h2 className="text-2xl font-black text-white sm:text-3xl">
+            Watch the <span className="text-red-500">Trailer</span>
+          </h2>
+          <p className="mt-2 text-xs text-gray-500">
+            {movie.title} · Official Video
+          </p>
+        </div>
 
-        {trailerEmbed ? (
-          <div className="overflow-hidden rounded-2xl border border-white/10 bg-[#151515] shadow-2xl">
-            <div className="aspect-video">
+        <div className="overflow-hidden rounded-2xl border border-white/10 bg-[#090909] shadow-2xl shadow-black/50">
+          <div className="flex items-center justify-between border-b border-white/10 px-4 py-3 sm:px-6">
+            <div className="flex items-center gap-2">
+              <span className="h-2 w-2 rounded-full bg-red-600" />
+              <span className="text-[10px] font-black uppercase tracking-widest text-gray-400">
+                MOVIES DEKH THEATRE
+              </span>
+            </div>
+            <span className="text-[10px] font-bold uppercase tracking-widest text-gray-600">
+              {isSeries ? "Series Trailer" : "Movie Trailer"}
+            </span>
+          </div>
+
+          {trailerEmbed ? (
+            <div className="aspect-video bg-black">
               <iframe
                 src={trailerEmbed}
                 title={`${movie.title} Trailer`}
@@ -911,74 +1192,134 @@ export default async function MovieDetails({
                 referrerPolicy="strict-origin-when-cross-origin"
               />
             </div>
-          </div>
-        ) : (
-          <div className="flex aspect-video flex-col items-center justify-center rounded-2xl border border-dashed border-white/15 bg-[#111]">
-            <span className="text-4xl">▶</span>
-            <p className="mt-3 text-sm text-gray-500">
-              Official trailer will be added soon.
-            </p>
-          </div>
-        )}
+          ) : (
+            <div className="flex aspect-video flex-col items-center justify-center bg-gradient-to-br from-[#171717] to-black px-5 text-center">
+              <span className="flex h-16 w-16 items-center justify-center rounded-full border border-red-500/40 bg-red-600/10 text-2xl text-red-500">
+                ▶
+              </span>
+              <p className="mt-5 text-sm font-black text-white">
+                Trailer Coming Soon
+              </p>
+              <p className="mt-2 text-xs text-gray-500">
+                The official preview will appear here when available.
+              </p>
+            </div>
+          )}
+        </div>
       </section>
 
-      {/* OTT PLATFORMS */}
+      {/* PREMIUM OTT AVAILABILITY */}
       <section
         id="available-platforms"
-        className="mx-auto mt-14 max-w-7xl px-4 sm:px-6"
+        className="mx-auto mt-20 max-w-7xl px-4 sm:px-6"
       >
-        <SectionTitle
-          eyebrow="Streaming availability"
-          title="Find Where to Watch"
-        />
+        <div className="mb-8 flex flex-wrap items-end justify-between gap-4 border-b border-white/10 pb-5">
+          <div>
+            <p className="mb-2 text-[10px] font-black uppercase tracking-[0.35em] text-red-500">
+              Streaming availability
+            </p>
+            <h2 className="text-2xl font-black text-white sm:text-3xl">
+              Where to <span className="text-red-500">Watch</span>
+            </h2>
+            <p className="mt-2 text-xs text-gray-500">
+              Find {movie.title} on its available streaming platforms.
+            </p>
+          </div>
+          <span className="rounded-lg border border-white/10 bg-white/[0.04] px-4 py-2 text-[10px] font-bold uppercase tracking-widest text-gray-400">
+            India Availability
+          </span>
+        </div>
 
-        <div className="rounded-2xl border border-white/10 bg-gradient-to-br from-[#191919] to-[#0d0d0d] p-6 sm:p-8">
-          <h3 className="text-xl font-black">{movie.title}</h3>
-
-          <p className="mt-2 max-w-2xl text-sm leading-6 text-gray-400">
-            Explore the platforms listed below to find this title. MOVIES DEKH
-            provides discovery information and links to external platforms.
-          </p>
+        <div className="overflow-hidden rounded-3xl border border-white/10 bg-gradient-to-br from-[#151515] to-[#080808] p-5 sm:p-8">
+          <div className="flex flex-wrap items-center justify-between gap-4 border-b border-white/10 pb-6">
+            <div>
+              <h3 className="text-xl font-black text-white">
+                {movie.title}
+              </h3>
+              <p className="mt-1 text-xs text-gray-500">
+                {isSeries ? "Stream this series" : "Stream this movie"}
+              </p>
+            </div>
+            <span className="rounded-full border border-green-500/20 bg-green-500/10 px-3 py-1.5 text-[9px] font-black uppercase tracking-widest text-green-400">
+              Official Platforms
+            </span>
+          </div>
 
           {watchLinks.length > 0 ? (
-            <div className="mt-7 flex flex-wrap justify-center gap-3">
+            <div className="mt-7 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {watchLinks.map((item) => (
                 <a
                   key={item.name}
                   href={item.url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className={`rounded-lg px-5 py-3 text-xs font-black tracking-wide transition ${getPlatformStyle(item.name)}`}
+                  className="group relative flex min-h-[110px] items-center gap-4 overflow-hidden rounded-2xl border border-white/10 bg-[#111] p-5 transition duration-300 hover:-translate-y-1 hover:border-red-500/50 hover:bg-[#191919]"
                 >
-                  {item.label} ↗
+                  <div className={`flex h-16 w-16 shrink-0 items-center justify-center rounded-xl text-sm font-black tracking-tight shadow-xl ${getPlatformStyle(item.name)}`}>
+                    {item.name === "Netflix"
+                      ? "N"
+                      : item.name === "Prime Video"
+                        ? "prime"
+                        : item.name === "JioHotstar"
+                          ? "Jio"
+                          : item.name === "ZEE5"
+                            ? "ZEE5"
+                            : item.name === "SonyLIV"
+                              ? "SONY"
+                              : item.name}
+                  </div>
+
+                  <div className="min-w-0 flex-1">
+                    <p className="text-base font-black text-white">
+                      {item.name}
+                    </p>
+                    <p className="mt-2 text-[9px] font-black uppercase tracking-widest text-gray-500 transition group-hover:text-red-400">
+                      {item.label}
+                    </p>
+                  </div>
+
+                  <span className="text-lg text-gray-600 transition group-hover:translate-x-1 group-hover:text-red-500">
+                    ↗
+                  </span>
+
+                  <div className="absolute bottom-0 left-0 h-[2px] w-0 bg-red-600 transition-all duration-500 group-hover:w-full" />
                 </a>
               ))}
             </div>
           ) : (
-            <div className="mt-6 rounded-lg border border-white/10 bg-black/30 p-5 text-center">
-              <p className="text-sm font-bold text-gray-300">
-                OTT LINKS NOT AVAILABLE
+            <div className="mt-7 rounded-2xl border border-dashed border-white/15 bg-black/30 px-5 py-10 text-center">
+              <p className="text-sm font-black text-gray-300">
+                Streaming links unavailable
               </p>
-
               <p className="mt-2 text-xs text-gray-500">
                 Platform information will be updated when available.
               </p>
             </div>
           )}
 
-          <p className="mt-6 border-t border-white/10 pt-4 text-[11px] leading-5 text-gray-500">
-            Platform availability may change. External links open on their
-            respective official platforms.
+          <p className="mt-7 border-t border-white/10 pt-5 text-[10px] leading-6 text-gray-600">
+            Platform availability may change. External links open on their respective official platforms. MOVIES DEKH is a discovery service and does not host streaming content.
           </p>
         </div>
       </section>
-
-      {/* YOU MAY ALSO LIKE */}
-      <section className="mx-auto mb-20 mt-16 max-w-7xl px-4 sm:px-6">
-        <SectionTitle
-          eyebrow="Keep exploring"
-          title="You May Also Like"
-        />
+      {/* YOU MAY ALSO LIKE - PREMIUM REDESIGN */}
+      <section className="mx-auto mb-24 mt-24 max-w-7xl px-4 sm:px-6">
+        <div className="mb-8 flex items-end justify-between gap-4 border-b border-white/10 pb-5">
+          <div>
+            <p className="mb-2 text-[10px] font-black uppercase tracking-[0.35em] text-red-500">
+              Your next obsession
+            </p>
+            <h2 className="text-2xl font-black text-white sm:text-3xl">
+              You May Also <span className="text-red-500">Like</span>
+            </h2>
+            <p className="mt-2 text-xs text-gray-500">
+              More titles worth adding to your watchlist.
+            </p>
+          </div>
+          <span className="hidden rounded-lg border border-white/10 bg-white/[0.04] px-4 py-2 text-[10px] font-bold uppercase tracking-widest text-gray-500 sm:block">
+            Keep Exploring
+          </span>
+        </div>
 
         {(allMovies || []).length > 0 ? (
           <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
@@ -986,33 +1327,46 @@ export default async function MovieDetails({
               <Link
                 key={item.id}
                 href={`/movie/${item.slug}`}
-                className="group overflow-hidden rounded-xl border border-white/10 bg-[#111] transition duration-300 hover:-translate-y-1 hover:border-red-600/60 hover:shadow-[0_10px_35px_rgba(229,9,20,.12)]"
+                className="group relative overflow-hidden rounded-2xl border border-white/10 bg-[#101010] transition duration-500 hover:-translate-y-2 hover:border-red-600/60 hover:shadow-[0_15px_45px_rgba(229,9,20,.16)]"
               >
-                <div className="relative overflow-hidden bg-[#202020]">
+                <div className="relative overflow-hidden bg-[#1b1b1b]">
                   {item.poster ? (
-                    <img loading="lazy" decoding="async"
+                    <img
+                      loading="lazy"
+                      decoding="async"
                       src={item.poster}
                       alt={item.title}
-                      className="aspect-[2/3] w-full object-cover transition duration-500 group-hover:scale-105"
+                      className="aspect-[2/3] w-full object-cover transition duration-700 group-hover:scale-110"
                     />
                   ) : (
-                    <div className="flex aspect-[2/3] items-center justify-center text-xs text-gray-500">
+                    <div className="flex aspect-[2/3] items-center justify-center text-xs font-bold text-gray-500">
                       No Poster
                     </div>
                   )}
 
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent opacity-0 transition group-hover:opacity-100" />
+                  <div className="absolute inset-0 bg-gradient-to-t from-black via-black/10 to-transparent opacity-70 transition duration-500 group-hover:opacity-100" />
+
+                  <div className="absolute left-3 top-3 rounded-md border border-white/15 bg-black/70 px-2.5 py-1 text-[9px] font-black uppercase tracking-widest text-white backdrop-blur-sm">
+                    MOVIES DEKH
+                  </div>
+
+                  <div className="absolute bottom-3 left-3 right-3 translate-y-2 opacity-0 transition duration-300 group-hover:translate-y-0 group-hover:opacity-100">
+                    <span className="inline-flex items-center gap-2 rounded-lg bg-red-600 px-3 py-2 text-[9px] font-black uppercase tracking-widest text-white">
+                      Explore Title <span>↗</span>
+                    </span>
+                  </div>
                 </div>
 
-                <div className="p-3">
-                  <h3 className="truncate text-sm font-bold transition group-hover:text-red-500">
+                <div className="p-3.5">
+                  <h3 className="truncate text-sm font-black text-white transition group-hover:text-red-500">
                     {item.title}
                   </h3>
 
-                  <div className="mt-2 flex items-center justify-between gap-2 text-xs text-gray-500">
+                  <div className="mt-3 flex items-center justify-between gap-2 border-t border-white/[0.07] pt-3 text-[10px] font-bold text-gray-500">
                     <span>{item.year || "Year N/A"}</span>
-                    <span className="text-yellow-400">
-                      ★ {item.rating || "N/A"}
+                    <span className="flex items-center gap-1 text-yellow-400">
+                      <span>★</span>
+                      {item.rating || "N/A"}
                     </span>
                   </div>
                 </div>
@@ -1020,12 +1374,16 @@ export default async function MovieDetails({
             ))}
           </div>
         ) : (
-          <p className="rounded-xl border border-white/10 bg-[#111] p-8 text-center text-sm text-gray-500">
-            More titles will be added soon.
-          </p>
+          <div className="rounded-2xl border border-dashed border-white/15 bg-[#101010] p-10 text-center">
+            <p className="text-sm font-bold text-gray-400">
+              More titles coming soon
+            </p>
+            <p className="mt-2 text-xs text-gray-600">
+              Keep exploring MOVIES DEKH.
+            </p>
+          </div>
         )}
       </section>
-
       {/* FOOTER */}
       <footer className="border-t border-white/10 bg-[#050505] px-4 py-9 text-center">
         <Link href="/">
